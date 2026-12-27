@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://icon.horse; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%2326384a%27/%3E%3Cpath d=%27M14 46V18l18 19 18-19v28%27 fill=%27none%27 stroke=%27%23e4c9aa%27 stroke-width=%275%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
 <title>Marhabaa</title>
 <style>
@@ -116,7 +116,7 @@
   </section>
   <section aria-label="Manage favorites">
     <h2>Favorites</h2>
-    <p class="hint">Add individual links or import an HTML bookmarks export from your browser. Folder structure is flattened. Only HTTP and HTTPS links are accepted. Embedded PNG favicons from bookmark exports are kept locally; otherwise, a letter icon is generated. No icons are downloaded.</p>
+    <p class="hint">Add individual links or import an HTML bookmarks export from your browser. Folder structure is flattened. Only HTTP and HTTPS links are accepted. Embedded PNG favicons are kept locally. When adding or importing favorites, missing icons are downloaded from Icon Horse using only the website hostname, then saved locally. The service receives the hostname and normal connection metadata. Private-looking hostnames and IP addresses are skipped. If unavailable, a letter icon is displayed.</p>
     <form id="bookmark-form">
       <label>Name <input id="bookmark-name" maxlength="120" required></label>
       <label>URL <input id="bookmark-url" type="url" placeholder="https://example.com" required></label>
@@ -127,6 +127,8 @@
     </form>
     <label>Import bookmarks <input id="bookmark-import" type="file" accept=".html,.htm,text/html"></label>
     <p id="bookmark-message" role="status" class="hint"></p>
+    <div class="actions"><button id="download-icons" type="button">Download missing favicons</button></div>
+    <p id="icon-message" role="status" class="hint"></p>
     <ul id="manage-list"></ul>
     <button id="bookmark-export" type="button">Export favorites as HTML</button>
   </section>
@@ -158,7 +160,7 @@ function safeUrl(value) {
     return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? url.href : null;
   } catch { return null; }
 }
-// Accept only bounded, inline PNG data. Never request a remote favicon.
+// Accept only bounded, inline PNG data; rendering always uses local data.
 function safeIcon(value) {
   return typeof value === 'string' && value.length <= 32768 &&
     /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/i.test(value) ? value : null;
@@ -279,6 +281,119 @@ $('search-form').addEventListener('submit', event => {
   if (query) location.assign(searchUrl(settings.provider, query));
 });
 
+// Only public-looking DNS hostnames are sent to the favicon service.
+// This is a heuristic, not proof that a DNS name is public.
+function faviconHost(url) {
+  const host = new URL(url).hostname.toLowerCase().replace(/\.$/, '');
+  if (host.length > 253 || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$/.test(host)) return null;
+  if (/(?:^|\.)(localhost|local|internal|intranet|lan|home|corp|test|invalid|example|onion|arpa)$/.test(host)) return null;
+  return host;
+}
+function reuseIcons(bookmarks) {
+  const cached = new Map();
+  for (const item of bookmarks) {
+    const host = faviconHost(item.url);
+    if (host && item.icon && !cached.has(host)) cached.set(host, item.icon);
+  }
+  for (const item of bookmarks) {
+    const host = faviconHost(item.url);
+    if (!item.icon && cached.has(host)) item.icon = cached.get(host);
+  }
+}
+async function downloadFavicon(host) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const url = 'https://icon.horse/icon/' + encodeURIComponent(host) + '/64/png?fallback=404';
+    const response = await fetch(url, {
+      signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer',
+      redirect: 'error'
+    });
+    if (!response.ok || response.headers.get('x-icon-fallback') === 'true' ||
+        !/^image\/png(?:;|$)/i.test(response.headers.get('content-type') || '')) return null;
+    const blob = await response.blob();
+    // 24 KiB binary fits the existing 32 KiB encoded-icon limit, minus the data URL prefix.
+    if (blob.size < 8 || blob.size > 24555) return null;
+    const signature = new Uint8Array(await blob.slice(0, 8).arrayBuffer());
+    if (![137,80,78,71,13,10,26,10].every((byte, i) => signature[i] === byte)) return null;
+    const data = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(new Blob([blob], { type: 'image/png' }));
+    });
+    return safeIcon(data);
+  } catch { return null; }
+  finally { clearTimeout(timeout); }
+}
+const iconNodes = new Map();
+const iconQueue = new Set();
+let iconWorkerRunning = false;
+let activeIconHost = null;
+function showBookmarkIcon(node, item) {
+  node.replaceChildren(document.createTextNode(Array.from(item.name)[0].toLocaleUpperCase()));
+  if (!item.icon) return;
+  const img = document.createElement('img');
+  img.alt = '';
+  img.hidden = true;
+  img.addEventListener('load', () => { img.hidden = false; });
+  img.addEventListener('error', () => img.remove());
+  img.src = item.icon;
+  node.append(img);
+}
+function enqueueMissingIcons(items) {
+  reuseIcons(settings.bookmarks);
+  saveSettings();
+  for (const item of settings.bookmarks) {
+    const node = iconNodes.get(item.url);
+    if (node && item.icon && !node.querySelector('img')) showBookmarkIcon(node, item);
+  }
+  const urls = new Set(items.map(item => item.url));
+  for (const item of settings.bookmarks) {
+    if (!urls.has(item.url) || item.icon) continue;
+    const host = faviconHost(item.url);
+    if (host && host !== activeIconHost) iconQueue.add(host);
+  }
+  if (iconQueue.size) void processIconQueue();
+  else if (!iconWorkerRunning) $('icon-message').textContent = 'No eligible missing favicons to download.';
+}
+async function processIconQueue() {
+  if (iconWorkerRunning) return;
+  iconWorkerRunning = true;
+  let downloaded = 0;
+  let unavailable = 0;
+  try {
+    while (iconQueue.size) {
+      const host = iconQueue.values().next().value;
+      iconQueue.delete(host);
+      activeIconHost = host;
+      if (!settings.bookmarks.some(item => !item.icon && faviconHost(item.url) === host)) continue;
+      $('icon-message').textContent = 'Downloading favicons… ' + (iconQueue.size + 1) + ' site(s) remaining.';
+      const icon = await downloadFavicon(host);
+      if (icon) {
+        // Recheck the current list: bookmarks may have changed while the request was in flight.
+        for (const item of settings.bookmarks) {
+          if (!item.icon && faviconHost(item.url) === host) {
+            item.icon = icon;
+            const node = iconNodes.get(item.url);
+            if (node) showBookmarkIcon(node, item);
+          }
+        }
+        saveSettings();
+        downloaded++;
+      } else unavailable++;
+      // Stay below the documented origin rate limit for a large import.
+      await new Promise(resolve => setTimeout(resolve, 1100));
+    }
+  } finally {
+    activeIconHost = null;
+    iconWorkerRunning = false;
+    $('icon-message').textContent = downloaded + ' site icon(s) downloaded; ' + unavailable +
+      ' unavailable. Missing icons can be retried manually.';
+  }
+}
+$('download-icons').addEventListener('click', () => enqueueMissingIcons(settings.bookmarks));
+
 let editingUrl = null;
 function resetEditor() {
   editingUrl = null;
@@ -297,6 +412,7 @@ function renderBookmarks() {
   const list = $('manage-list');
   grid.replaceChildren();
   list.replaceChildren();
+  iconNodes.clear();
   $('add-first').hidden = settings.bookmarks.length > 0;
   for (const item of settings.bookmarks) {
     const li = document.createElement('li');
@@ -306,16 +422,8 @@ function renderBookmarks() {
     const icon = document.createElement('span');
     icon.className = 'icon';
     icon.setAttribute('aria-hidden', 'true');
-    icon.textContent = Array.from(item.name)[0].toLocaleUpperCase();
-    if (item.icon) {
-      const img = document.createElement('img');
-      img.alt = '';
-      img.hidden = true;
-      img.addEventListener('load', () => { img.hidden = false; });
-      img.addEventListener('error', () => img.remove());
-      img.src = item.icon;
-      icon.append(img);
-    }
+    iconNodes.set(item.url, icon);
+    showBookmarkIcon(icon, item);
     const name = document.createElement('span');
     name.className = 'bookmark-name';
     name.textContent = item.name;
@@ -360,6 +468,7 @@ $('bookmark-form').addEventListener('submit', event => {
   const existing = settings.bookmarks.find(item => item.url === editingUrl);
   const updated = existing?.icon && existing.url === url ? { name, url, icon: existing.icon } : { name, url };
   changeBookmarks([...settings.bookmarks.filter(item => item.url !== editingUrl), updated], editingUrl ? 'Favorite updated.' : 'Favorite added.');
+  enqueueMissingIcons([{ url }]);
   resetEditor();
 });
 $('bookmark-cancel').addEventListener('click', resetEditor);
@@ -375,6 +484,7 @@ $('bookmark-import').addEventListener('change', async event => {
     const before = settings.bookmarks.length;
     const merged = cleanBookmarks([...settings.bookmarks, ...items]);
     changeBookmarks(merged, 'Imported ' + (merged.length - before) + ' new favorites.');
+    enqueueMissingIcons(items.map(item => ({ url: safeUrl(item.url) })).filter(item => item.url));
   } catch (error) { $('bookmark-message').textContent = error.message || 'Unable to import bookmarks.'; }
   finally { event.target.value = ''; }
 });
