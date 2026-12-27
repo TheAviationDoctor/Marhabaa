@@ -8,7 +8,7 @@ The [Bonjourr extension](https://github.com/victrme/Bonjourr) has been [deprecat
 Marhabaa provides the following features:
 - Displays a peaceful, procedurally generated ambient background. Its colors gradually follow the local system clock through dawn, day, dusk, and night, with slow animation that respects the system reduced-motion preference.
 - Greets the user based on time of day (Good morning, Good afternoon, Good evening), with an optional name displayed only when the encrypted personal profile is unlocked.
-- Displays a search row with a choice of web search providers or AI assistants (by default: DuckDuckGo).
+- Displays a search row with a choice of web search providers, AI assistants, or Wikipedia (by default: DuckDuckGo), alphabetized within each category.
 - Displays the user's favorite bookmarks alphabetically in rows, with locally cached favicons, downloaded when adding or importing favorites where needed, and generated letter fallbacks.
 
 ## Technical specifications
@@ -21,8 +21,8 @@ To use it as a homepage, configure your browser to open the page URL where suppo
 
 ## Implementation
 - Local-time greetings and layered procedural CSS gradients, with no photographs or external assets. Color palettes interpolate smoothly according to local clock time: night until 04:30, dawn at 06:00, day by 09:00, dusk at 18:30, and night by 21:00. These are fixed artistic time anchors, not calculated astronomical sunrise or sunset.
-- Slow gradient drift (110- and 145-second animation legs) with hidden-tab pausing and support for the system reduced-motion preference. The previous per-profile animation toggle has been removed; its legacy field remains in profile data for compatibility.
-- Search provider selection, defaulting to DuckDuckGo. ChatGPT and Claude accept prompts through URL query parameters; no API keys, SDKs, or background requests are used. The destination site controls sign-in, prompt submission, and whether live web search is used. These browser deep links are not a guaranteed API contract and may change. Prompts are passed in the navigation URL; avoid entering sensitive information that should not appear in browser history.
+- Slow but visible gradient drift (64- and 83-second continuous cycles) with hidden-tab pausing and support for the system reduced-motion preference. The previous per-profile animation toggle has been removed; its legacy field remains in profile data for compatibility.
+- Search provider selection, defaulting to DuckDuckGo. Providers are alphabetized within Web search, AI assistants, and Reference groups. Wikipedia searches the English-language edition directly. ChatGPT and Claude accept prompts through URL query parameters; no API keys, SDKs, or background requests are used. The destination site controls sign-in, prompt submission, and whether live web search is used. These browser deep links are not a guaranteed API contract and may change. Prompts are passed in the navigation URL; avoid entering sensitive information that should not appear in browser history.
 - Alphabetically ordered favorites with locally embedded PNG favicons from HTML imports or on-demand downloads via [Icon Horse](https://icon.horse/), and letter fallbacks. Add, edit, remove, and import favorites using the bottom-right Settings cog. Clicking the selected cog again closes Settings.
 - Ordinary local mode stores preferences and favorites in localStorage. Optional encrypted profile mode stores a non-extractable Web Crypto key and an authenticated encrypted snapshot in IndexedDB. No account or backend is required.
 
@@ -62,11 +62,11 @@ A browser with unpublished local changes will not silently overwrite them with a
 - Open the page at desktop and mobile widths; verify keyboard access and readable contrast.
 - Verify a saved name appears immediately and after reloading or provisioning from a newly exported profile; verify the generic greeting after forgetting, in local mode, and with older profiles. Confirm no routine missing-key message appears beside the Settings cog.
 - Verify greetings and continuous palette interpolation across the clock anchors and midnight; confirm that the page remains usable with networking disabled.
-- Verify slow background motion, reduced-motion behavior, and hidden-tab pausing.
+- Verify visible background motion within a few seconds in a foreground Safari tab on macOS and in other supported browsers; verify reduced-motion behavior and hidden-tab pausing. The background uses an explicit non-negative stacking order and simple compositor-friendly translations rather than 3D transforms and long ease-in animation legs.
 - Verify the bottom-right cog stays accessible when Settings is open, has a darker selected appearance, and closes Settings when clicked again. Verify the removed buttons and animation section do not appear.
 - Inspect the network panel: ordinary local mode should make no automatic requests. Provisioned mode should render cached data before the throttled same-origin profile check. Add/import missing icons in ordinary mode and verify hostname-only requests to Icon Horse; in encrypted mode verify no request until explicit consent.
 - Reload with networking disabled to verify cached icons persist; try an unavailable icon, manually retry, and verify the generated letter fallback. Verify a same-host favorite reuses the saved icon and a changed hostname does not retain the old icon.
-- Select each search provider and submit a query containing spaces, Unicode, and reserved characters. For ChatGPT and Claude, verify the intended prompt arrives intact, the labels adapt to the selected provider, and the choice persists on reload. Confirm there are no provider requests until submitting.
+- Verify alphabetical ordering within each provider group and DuckDuckGo as the default on a fresh profile. Select each search provider (including Wikipedia) and submit a query containing spaces, Unicode, and reserved characters. For ChatGPT and Claude, verify the intended prompt arrives intact, the labels adapt to the selected provider, and the choice persists on reload. Confirm there are no provider requests until submitting.
 - Add, edit, remove, and import bookmarks; verify alphabetical sorting, duplicate handling, invalid URL rejection, embedded PNG icons, letter fallbacks, and persistence after reload.
 - Repeat in Safari, Chrome, Edge, and Firefox using both local files and a static HTTP(S) origin where supported.
 
