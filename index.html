@@ -875,6 +875,7 @@ $('profile-lock').addEventListener('click', async () => {
     clearSecret();
     hydrateProfile(normalizeSettings({}));
     $('query').value = '';
+    $('profile-restore-key').value = '';
     $('bookmark-message').textContent = '';
     $('icon-message').textContent = '';
     profileMessage('Profile forgotten here. Restore it in Settings or start fresh. Search is still available.', true);
@@ -894,13 +895,19 @@ function maybeAutoSync() {
 }
 async function initializeProfile(providedKey = '') {
   if (profileBusy) return;
+  const priorMode = profileMode;
   setProfileBusy(true);
   let fragment = providedKey || location.hash.slice(1);
   const provisioning = Boolean(fragment);
   // Remove credentials from the displayed URL before any network request.
   if (location.hash) {
     try { history.replaceState(null, '', location.pathname + location.search); }
-    catch { profileMode = 'locked'; profileMessage('Could not remove the secret fragment. Provisioning aborted.', true); setProfileBusy(false); return; }
+    catch {
+      if (priorMode === 'starting' || priorMode === 'locked') profileMode = 'locked';
+      profileMessage('Could not remove the secret fragment. Provisioning aborted.', true);
+      setProfileBusy(false);
+      return;
+    }
   }
   try {
     if (!profileDB) profileDB = await openProfileDB();
@@ -921,6 +928,7 @@ async function initializeProfile(providedKey = '') {
       const decoded = await decryptProfile(key, envelope);
       await commitProfile({ key, envelope, dirty: false, remote: await fingerprint(envelope), exported: null }, existing?.revision || null);
       profileMode = 'encrypted';
+      clearSecret();
       hydrateProfile(decoded);
       if (markEncrypted()) profileMessage('Browser provisioned. The secret was removed from the address bar.');
       notifyOtherTabs();
@@ -940,8 +948,14 @@ async function initializeProfile(providedKey = '') {
     }
   } catch {
     // Never downgrade an encrypted or provisioning browser to plaintext on failure.
-    if (provisioning || localMarker() || profileDB) {
+    if (priorMode === 'local' || priorMode === 'encrypted') {
+      // An unsuccessful same-page provisioning attempt must not disable a working session.
+      profileMessage('Could not provision the requested profile. Current session kept.', true);
+    } else if (provisioning || localMarker() || profileDB) {
       profileMode = 'locked';
+      profileRecord = null;
+      clearSecret();
+      hydrateProfile(normalizeSettings({}));
       profileMessage('Profile could not be opened or provisioned. Existing storage was not intentionally replaced. Try the correct provisioning link in Settings.', true);
     } else {
       profileMode = 'local';
