@@ -60,7 +60,12 @@
   .icon { position: relative; width: 60px; height: 60px; display: grid; place-items: center; border-radius: 1rem; background: #eef2f4; color: #344550; font-size: 1.65rem; font-weight: 600; box-shadow: 0 3px 12px #0003; overflow: hidden; }
   .icon img { position: absolute; inset: 8px; width: 44px; height: 44px; object-fit: contain; background: #eef2f4; }
   .bookmark-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85rem; text-shadow: 0 1px 6px #000; }
-  footer { padding: 1rem; display: flex; justify-content: flex-end; align-items: flex-end; flex-wrap: wrap; gap: .8rem; }
+  footer { min-height: 76px; padding: 1rem 5rem 1rem 1rem; display: flex; justify-content: flex-end; align-items: flex-end; flex-wrap: wrap; gap: .8rem; }
+  #settings-toggle { position: fixed; z-index: 2; right: 1rem; bottom: 1rem; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: #263846; }
+  #settings-toggle:hover { background: #3c5261; }
+  #settings-toggle[aria-expanded="true"] { background: #0c151e; border-color: #a3bbc8; box-shadow: inset 0 2px 5px #0009; }
+  #settings-toggle svg { width: 22px; height: 22px; pointer-events: none; }
+  button:disabled { cursor: not-allowed; opacity: .55; }
   #settings { width: min(100% - 2rem, 720px); margin: 1rem auto; padding: 1.25rem; border: 1px solid #ffffff35; border-radius: 1rem; background: #16222bf5; }
   #settings section + section { margin-top: 1.5rem; border-top: 1px solid #ffffff30; padding-top: 1.25rem; }
   #settings label { display: block; margin: .5rem 0; }
@@ -103,27 +108,28 @@
   </form>
   <section aria-label="Favorite bookmarks">
     <ul id="bookmarks"></ul>
-    <button id="add-first" type="button">Add your favorites</button>
   </section>
 </main>
 <aside id="settings" aria-label="Settings" hidden>
   <h2>Settings</h2>
   <p id="storage-warning" class="hint" role="status" hidden>Browser storage is unavailable. Changes may be lost when you close this page.</p>
-  <section aria-label="Appearance">
-    <h2>Appearance</h2>
-    <label><input id="motion-enabled" type="checkbox"> Animate background</label>
-    <p class="hint">Colors follow the local system clock. Motion pauses in hidden tabs and respects the system reduced-motion preference.</p>
-  </section>
   <section aria-label="Personal profile">
     <h2>Personal profile</h2>
     <p id="profile-status" class="hint" role="status">Checking local profile…</p>
     <p class="hint">An encrypted profile contains bookmarks, favicons, and preferences. Publish only the encrypted file. Keep the provisioning link in a password manager; it is the key and cannot be recovered here after setup.</p>
-    <div class="actions">
+    <div class="actions" id="profile-actions">
       <button id="profile-create" type="button" disabled>Create encrypted profile</button>
       <button id="profile-export" type="button" disabled>Export encrypted profile</button>
       <button id="profile-sync" type="button" disabled>Check published profile</button>
       <button id="profile-replace" type="button" disabled>Replace with published profile</button>
       <button id="profile-lock" type="button" disabled>Forget profile on this browser</button>
+    </div>
+    <div id="profile-recovery" hidden>
+      <p class="hint">This browser no longer has an unlocked profile. Restore your published profile using its saved provisioning link, or explicitly start with an empty local homepage. Local mode is not encrypted.</p>
+      <form id="profile-restore-form">
+        <label>Provisioning link or secret key <input id="profile-restore-key" type="password" autocomplete="off" spellcheck="false" required></label>
+        <div class="actions"><button id="profile-restore" type="submit">Restore encrypted profile</button><button id="profile-start-fresh" type="button">Start fresh in local mode</button></div>
+      </form>
     </div>
     <div id="profile-secret-box" hidden>
       <label>One-time provisioning link (save securely; never commit)
@@ -148,13 +154,16 @@
     <div class="actions"><button id="download-icons" type="button">Download missing favicons</button></div>
     <p id="icon-message" role="status" class="hint"></p>
     <ul id="manage-list"></ul>
-    <button id="bookmark-export" type="button">Export favorites as HTML</button>
   </section>
-  <div class="actions"><button id="settings-close" type="button">Close settings</button></div>
 </aside>
 <footer>
   <span id="profile-alert" class="hint" role="status" hidden></span>
-  <button id="settings-toggle" type="button" aria-controls="settings" aria-expanded="false">Settings</button>
+  <button id="settings-toggle" type="button" aria-controls="settings" aria-expanded="false" aria-label="Open settings" title="Open settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+      <path d="M10.2 2h3.6l.5 2.5a8 8 0 0 1 1.7.7l2.1-1.4 2.5 2.5-1.4 2.1a8 8 0 0 1 .7 1.7l2.5.5v3.6l-2.5.5a8 8 0 0 1-.7 1.7l1.4 2.1-2.5 2.5-2.1-1.4a8 8 0 0 1-1.7.7l-.5 2.5h-3.6l-.5-2.5a8 8 0 0 1-1.7-.7l-2.1 1.4-2.5-2.5 1.4-2.1a8 8 0 0 1-.7-1.7L2 14.2v-3.6l2.5-.5a8 8 0 0 1 .7-1.7L3.8 6.3l2.5-2.5 2.1 1.4a8 8 0 0 1 1.7-.7z" transform="translate(0 -.4)"/>
+      <circle cx="12" cy="12" r="3.2"/>
+    </svg>
+  </button>
 </footer>
 <noscript>This homepage requires JavaScript for search and favorites.</noscript>
 <script>
@@ -301,14 +310,9 @@ function updateAmbient(now = new Date()) {
   ['--base', '--glow-a', '--glow-b', '--glow-c'].forEach((key, i) => wall.style.setProperty(key, colors[i]));
 }
 function syncMotion() {
-  $('wallpaper').dataset.paused = String(!settings.motion || document.hidden);
+  // Retain the legacy motion field in encrypted payloads for compatibility, but follow system accessibility settings only.
+  $('wallpaper').dataset.paused = String(document.hidden);
 }
-$('motion-enabled').checked = settings.motion;
-$('motion-enabled').addEventListener('change', () => {
-  settings.motion = $('motion-enabled').checked;
-  saveSettings();
-  syncMotion();
-});
 updateAmbient();
 syncMotion();
 setInterval(() => { if (!document.hidden) updateAmbient(); }, 60000);
@@ -335,7 +339,8 @@ syncQueryControls();
 $('provider').addEventListener('change', () => {
   settings.provider = $('provider').value;
   syncQueryControls();
-  saveSettings();
+  // Search is usable while locked, without writing any plaintext preferences.
+  if (profileMode === 'local' || profileMode === 'encrypted') saveSettings();
 });
 $('search-form').addEventListener('submit', event => {
   event.preventDefault();
@@ -482,7 +487,6 @@ function renderBookmarks() {
   grid.replaceChildren();
   list.replaceChildren();
   iconNodes.clear();
-  $('add-first').hidden = settings.bookmarks.length > 0;
   for (const item of settings.bookmarks) {
     const li = document.createElement('li');
     const link = document.createElement('a');
@@ -559,29 +563,12 @@ $('bookmark-import').addEventListener('change', async event => {
   } catch (error) { $('bookmark-message').textContent = error.message || 'Unable to import bookmarks.'; }
   finally { importBusy = false; event.target.value = ''; }
 });
-function escapeHtml(value) {
-  return value.replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
-}
-$('bookmark-export').addEventListener('click', () => {
-  if (profileMode === 'encrypted' && !confirm('Export UNENCRYPTED bookmarks and icons? Never publish this file.')) return;
-  const lines = ['<!DOCTYPE NETSCAPE-Bookmark-file-1>', '<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">', '<TITLE>Marhabaa Favorites</TITLE>', '<H1>Marhabaa Favorites</H1>', '<DL><p>'];
-  for (const { name, url, icon } of settings.bookmarks) {
-    const iconAttribute = icon ? ' ICON="' + escapeHtml(icon) + '"' : '';
-    lines.push('<DT><A HREF="' + escapeHtml(url) + '"' + iconAttribute + '>' + escapeHtml(name) + '</A>');
-  }
-  lines.push('</DL><p>');
-  const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/html;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'marhabaa-favorites.html';
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-});
 function toggleSettings(open) {
   $('settings').hidden = !open;
   $('settings-toggle').setAttribute('aria-expanded', String(open));
+  const label = open ? 'Close settings' : 'Open settings';
+  $('settings-toggle').setAttribute('aria-label', label);
+  $('settings-toggle').title = label;
   if (open) {
     renderBookmarks();
     syncProfileControls();
@@ -590,8 +577,6 @@ function toggleSettings(open) {
   else $('settings-toggle').focus();
 }
 $('settings-toggle').addEventListener('click', () => toggleSettings($('settings').hidden));
-$('settings-close').addEventListener('click', () => toggleSettings(false));
-$('add-first').addEventListener('click', () => { toggleSettings(true); $('bookmark-name').focus(); });
 
 
 // Encrypted profiles: one authenticated, versioned envelope; no secret in the URL path.
@@ -726,15 +711,23 @@ function hydrateProfile(value) {
   resetEditor();
   $('provider').value = settings.provider;
   syncQueryControls();
-  $('motion-enabled').checked = settings.motion;
   syncMotion();
   renderBookmarks();
 }
 function syncProfileControls() {
   const available = profileMode === 'local' || profileMode === 'encrypted';
   const editable = available && !profileBusy && !writeFailed;
-  for (const node of document.querySelectorAll('#provider, #settings section[aria-label="Appearance"] input, #settings section[aria-label="Manage favorites"] input, #settings section[aria-label="Manage favorites"] button')) node.disabled = !editable;
-  $('add-first').disabled = !editable;
+  const locked = profileMode === 'locked';
+  const favorites = document.querySelector('#settings section[aria-label="Manage favorites"]');
+  favorites.hidden = locked;
+  for (const node of favorites.querySelectorAll('input, button')) node.disabled = !editable;
+  // A locked vault is not a locked search engine: temporary provider selection is safe.
+  $('provider').disabled = profileMode === 'starting' || profileBusy;
+  $('profile-actions').hidden = locked;
+  $('profile-recovery').hidden = !locked;
+  $('profile-restore-key').disabled = !locked || profileBusy;
+  $('profile-restore').disabled = !locked || profileBusy || !globalThis.crypto?.subtle || !isProfileOrigin();
+  $('profile-start-fresh').disabled = !locked || profileBusy || !profileDB;
   $('profile-create').disabled = profileMode !== 'local' || !profileDB || !globalThis.crypto?.subtle || !isProfileOrigin() || profileBusy;
   $('profile-export').disabled = profileMode !== 'encrypted' || profileBusy;
   $('profile-sync').disabled = profileMode !== 'encrypted' || profileBusy || writeFailed;
@@ -881,7 +874,11 @@ $('profile-lock').addEventListener('click', async () => {
     profileMode = 'locked';
     clearSecret();
     hydrateProfile(normalizeSettings({}));
-    profileMessage('Profile forgotten here. Open the saved provisioning link to unlock.', true);
+    $('query').value = '';
+    $('profile-restore-key').value = '';
+    $('bookmark-message').textContent = '';
+    $('icon-message').textContent = '';
+    profileMessage('Profile forgotten here. Restore it in Settings or start fresh. Search is still available.', true);
     notifyOtherTabs();
   } catch { profileMessage('Could not forget the profile. Reload and check browser storage.', true); }
   finally { setProfileBusy(false); }
@@ -896,16 +893,24 @@ function maybeAutoSync() {
   } catch { return; }
   void syncPublished({ automatic: true });
 }
-async function initializeProfile() {
-  syncProfileControls();
-  let fragment = location.hash.slice(1);
+async function initializeProfile(providedKey = '') {
+  if (profileBusy) return;
+  const priorMode = profileMode;
+  setProfileBusy(true);
+  let fragment = providedKey || location.hash.slice(1);
+  const provisioning = Boolean(fragment);
   // Remove credentials from the displayed URL before any network request.
-  if (fragment) {
+  if (location.hash) {
     try { history.replaceState(null, '', location.pathname + location.search); }
-    catch { profileMode = 'locked'; profileMessage('Could not remove the secret fragment. Provisioning aborted.', true); syncProfileControls(); return; }
+    catch {
+      if (priorMode === 'starting' || priorMode === 'locked') profileMode = 'locked';
+      profileMessage('Could not remove the secret fragment. Provisioning aborted.', true);
+      setProfileBusy(false);
+      return;
+    }
   }
   try {
-    profileDB = await openProfileDB();
+    if (!profileDB) profileDB = await openProfileDB();
     const existing = await readProfile();
     if (fragment) {
       if (!globalThis.crypto?.subtle || !isProfileOrigin()) throw Error('Secure origin required');
@@ -923,6 +928,7 @@ async function initializeProfile() {
       const decoded = await decryptProfile(key, envelope);
       await commitProfile({ key, envelope, dirty: false, remote: await fingerprint(envelope), exported: null }, existing?.revision || null);
       profileMode = 'encrypted';
+      clearSecret();
       hydrateProfile(decoded);
       if (markEncrypted()) profileMessage('Browser provisioned. The secret was removed from the address bar.');
       notifyOtherTabs();
@@ -934,7 +940,7 @@ async function initializeProfile() {
       if (markEncrypted()) profileMessage(existing.dirty ? 'Encrypted local profile; unpublished changes.' : 'Encrypted local profile unlocked.');
     } else if (localMarker()) {
       profileMode = 'locked';
-      profileMessage('No saved key. Open your provisioning link to restore this browser.', true);
+      profileMessage('No saved key. Restore it in Settings or start fresh. Search is still available.', true);
     } else {
       profileMode = 'local';
       hydrateProfile(loadSettings());
@@ -942,9 +948,15 @@ async function initializeProfile() {
     }
   } catch {
     // Never downgrade an encrypted or provisioning browser to plaintext on failure.
-    if (fragment || location.hash || localMarker() || profileDB) {
+    if (priorMode === 'local' || priorMode === 'encrypted') {
+      // An unsuccessful same-page provisioning attempt must not disable a working session.
+      profileMessage('Could not provision the requested profile. Current session kept.', true);
+    } else if (provisioning || localMarker() || profileDB) {
       profileMode = 'locked';
-      profileMessage('Profile could not be opened or provisioned. Existing storage was not intentionally replaced. Reload or use the correct provisioning link.', true);
+      profileRecord = null;
+      clearSecret();
+      hydrateProfile(normalizeSettings({}));
+      profileMessage('Profile could not be opened or provisioned. Existing storage was not intentionally replaced. Try the correct provisioning link in Settings.', true);
     } else {
       profileMode = 'local';
       hydrateProfile(loadSettings());
@@ -952,10 +964,61 @@ async function initializeProfile() {
     }
   } finally {
     fragment = '';
-    syncProfileControls();
+    setProfileBusy(false);
     setTimeout(maybeAutoSync, 1500);
   }
 }
+// Accept a raw 43-character Base64URL key or a saved link for this origin.
+function parseProvisioningInput(value, origin) {
+  let secret = value.trim();
+  if (/^https?:\/\//i.test(secret)) {
+    const link = new URL(secret);
+    if (link.origin !== origin || link.username || link.password) throw Error('Link is for another origin');
+    secret = link.hash.slice(1);
+  } else if (secret.startsWith('#')) secret = secret.slice(1);
+  if (secret.length !== 43) throw Error('Invalid key');
+  const bytes = unbase64url(secret, 32);
+  const length = bytes.length;
+  bytes.fill(0);
+  if (length !== 32) throw Error('Invalid key');
+  return secret;
+}
+$('profile-restore-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (profileMode !== 'locked' || !profileActionAllowed()) return;
+  const field = $('profile-restore-key');
+  let key = '';
+  try { key = parseProvisioningInput(field.value, location.origin); }
+  catch { profileMessage('Enter the saved provisioning link for this site or its 43-character key.', true); return; }
+  finally { field.value = ''; }
+  try { await initializeProfile(key); }
+  finally { key = ''; }
+});
+$('profile-start-fresh').addEventListener('click', async () => {
+  if (profileMode !== 'locked' || !profileDB || !profileActionAllowed()) return;
+  if (!confirm('Start with an empty, unencrypted local homepage? This does not change the published encrypted profile. Restore it later using the saved link.')) return;
+  setProfileBusy(true);
+  try {
+    // Verify that no vault exists. A failed unlock must never erase a saved encrypted profile.
+    await writeProfile(null, null);
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(PROFILE_MARKER);
+    profileRecord = null;
+    profileMode = 'local';
+    writeFailed = false;
+    $('profile-restore-key').value = '';
+    clearSecret();
+    hydrateProfile(normalizeSettings({}));
+    profileMessage('Started a fresh local profile (not encrypted).');
+    notifyOtherTabs();
+  } catch {
+    profileMessage('Cannot start fresh while a saved vault may exist or storage is unavailable. Restore the saved profile instead.', true);
+  } finally { setProfileBusy(false); }
+});
+// Pasting a provisioning URL for the already-open page can be a same-document hash change.
+window.addEventListener('hashchange', () => {
+  if (location.hash && !profileBusy && !syncing && !pendingSaves && !writeFailed && !iconWorkerRunning && !importBusy) void initializeProfile();
+});
 void initializeProfile();
 setInterval(maybeAutoSync, 15 * 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(maybeAutoSync, 1500); });
