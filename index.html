@@ -254,6 +254,7 @@ function saveSettings() {
     const current = profileRecord;
     const envelope = await encryptProfile(current.key, snapshot);
     await commitProfile({ ...current, envelope, dirty: true, exported: null }, current.revision);
+    profileMessage('Encrypted local profile; unpublished changes.');
   }).catch(() => {
     writeFailed = true;
     profileMessage('Encrypted save failed or another tab changed the profile. Export a recovery copy before reloading.', true);
@@ -397,7 +398,7 @@ function showBookmarkIcon(node, item) {
   const img = document.createElement('img');
   img.alt = '';
   img.decoding = 'async';
-  img.loading = 'lazy';
+  // Hidden images must not use lazy loading: some engines never start the request.
   img.hidden = true;
   img.addEventListener('load', () => { img.hidden = false; });
   img.addEventListener('error', () => img.remove());
@@ -583,6 +584,7 @@ function toggleSettings(open) {
   $('settings-toggle').setAttribute('aria-expanded', String(open));
   if (open) {
     renderBookmarks();
+    syncProfileControls();
     $('settings').scrollIntoView({ block: 'nearest' });
   }
   else $('settings-toggle').focus();
@@ -733,7 +735,7 @@ function syncProfileControls() {
   const editable = available && !profileBusy && !writeFailed;
   for (const node of document.querySelectorAll('#provider, #settings section[aria-label="Appearance"] input, #settings section[aria-label="Manage favorites"] input, #settings section[aria-label="Manage favorites"] button')) node.disabled = !editable;
   $('add-first').disabled = !editable;
-  $('profile-create').disabled = profileMode !== 'local' || !profileDB || !crypto?.subtle || profileBusy;
+  $('profile-create').disabled = profileMode !== 'local' || !profileDB || !globalThis.crypto?.subtle || !isProfileOrigin() || profileBusy;
   $('profile-export').disabled = profileMode !== 'encrypted' || profileBusy;
   $('profile-sync').disabled = profileMode !== 'encrypted' || profileBusy || writeFailed;
   $('profile-replace').disabled = profileMode !== 'encrypted' || profileBusy || writeFailed;
@@ -754,8 +756,11 @@ $('profile-reveal').addEventListener('click', () => {
   $('profile-reveal').textContent = show ? 'Hide link' : 'Show link';
 });
 $('profile-hide').addEventListener('click', clearSecret);
+function isProfileOrigin() {
+  return isSecureContext && (location.protocol === 'https:' || (location.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)));
+}
 function profileActionAllowed() {
-  if (profileBusy || iconWorkerRunning || importBusy) {
+  if (profileBusy || iconWorkerRunning || importBusy || syncing) {
     profileMessage('Wait for the active bookmark operation to finish before managing the profile.', true);
     return false;
   }
@@ -903,7 +908,7 @@ async function initializeProfile() {
     profileDB = await openProfileDB();
     const existing = await readProfile();
     if (fragment) {
-      if (!crypto.subtle || !isSecureContext || !/^https:$/.test(location.protocol) && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') throw Error('Secure origin required');
+      if (!globalThis.crypto?.subtle || !isProfileOrigin()) throw Error('Secure origin required');
       const raw = unbase64url(fragment, 32);
       fragment = '';
       let key;
