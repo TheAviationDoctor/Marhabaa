@@ -89,7 +89,7 @@
     <h2>Weather</h2>
     <p class="hint">Your browser asks for permission to locate you. Approximate coordinates (rounded to two decimal places) are sent to Open-Meteo. No IP-location service is used.</p>
     <label><input id="weather-opt-in" type="checkbox"> Enable weather using browser location</label>
-    <div class="actions"><button id="weather-refresh" type="button">Refresh weather</button></div>
+    <div class="actions"><button id="weather-refresh" type="button">Refresh weather</button><button id="weather-disable" type="button">Disable weather</button></div>
     <form id="manual-weather">
       <p class="hint">If browser location is unavailable, enter coordinates instead. These are stored in this browser.</p>
       <label>Latitude <input id="latitude" type="number" min="-90" max="90" step="any" required placeholder="e.g. 1.35"></label>
@@ -312,6 +312,7 @@ function enableLocation(enabled) {
 $('weather-enable').addEventListener('click', () => enableLocation(true));
 $('weather-opt-in').addEventListener('change', () => enableLocation($('weather-opt-in').checked));
 $('weather-refresh').addEventListener('click', refreshWeather);
+$('weather-disable').addEventListener('click', () => enableLocation(false));
 $('manual-weather').addEventListener('submit', event => {
   event.preventDefault();
   const coords = { lat: $('latitude').valueAsNumber, lon: $('longitude').valueAsNumber };
