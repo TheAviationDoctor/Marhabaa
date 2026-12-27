@@ -37,11 +37,11 @@ test('Wikipedia query preserves Unicode and reserved characters',()=>{
   assert.equal(url.searchParams.get('search'),query);
   assert.equal(url.hash,'');
 });
-test('ambient layers have visible linear motion and explicit stacking',()=>{
+test('ambient canvas is behind the foreground with a static fallback',()=>{
   assert.match(html,/#wallpaper\s*\{[\s\S]*?z-index:\s*0;/);
   assert.match(html,/main,\s*#settings,\s*footer\s*\{\s*position:\s*relative;\s*z-index:\s*2;/);
-  assert.match(html,/animation:\s*ambient-drift-a 64s linear infinite/);
-  assert.match(html,/animation:\s*ambient-drift-b 83s linear infinite/);
-  assert.match(html,/@media \(prefers-reduced-motion: reduce\)/);
-  assert.match(html,/animation-play-state:\s*paused/);
+  assert.match(html,/<canvas id="ambient-canvas" hidden><\/canvas>/);
+  assert.match(html,/background:\s*radial-gradient/);
+  assert.match(script,/matchMedia\('\(prefers-reduced-motion: reduce\)'\)/);
+  assert.ok(!html.includes('@keyframes ambient-drift'));
 });

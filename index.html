@@ -12,39 +12,15 @@
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; isolation: isolate; }
   #wallpaper {
-    --base: #101a32; --glow-a: #34496d; --glow-b: #34305b; --glow-c: #1e5261;
+    --base: #101a32; --glow-a: #425b93; --glow-b: #514377; --glow-c: #226c79;
     position: fixed; inset: 0; z-index: 0; overflow: hidden;
-    background: var(--base); pointer-events: none;
+    background: radial-gradient(ellipse at 20% 25%, var(--glow-a), transparent 70%),
+                radial-gradient(ellipse at 80% 70%, var(--glow-b), transparent 70%),
+                radial-gradient(ellipse at 70% 15%, var(--glow-c), transparent 65%),
+                var(--base);
+    pointer-events: none;
   }
-  /* Explicit non-negative stacking avoids burying animated layers behind the page.
-     Oversized layers stay edge-to-edge throughout their slow, linear drift. */
-  .ambient-layer { position: absolute; inset: -35%; }
-  .ambient-layer:first-child {
-    background: radial-gradient(ellipse at 28% 33%, var(--glow-a) 0%, transparent 54%),
-                radial-gradient(ellipse at 75% 72%, var(--glow-b) 0%, transparent 52%);
-    animation: ambient-drift-a 64s linear infinite;
-  }
-  .ambient-layer:last-child {
-    background: radial-gradient(ellipse at 76% 24%, var(--glow-c) 0%, transparent 53%);
-    opacity: .78;
-    animation: ambient-drift-b 83s linear infinite;
-  }
-  @keyframes ambient-drift-a {
-    0%, 100% { transform: translate(-12%, -8%); }
-    25% { transform: translate(10%, -12%); }
-    50% { transform: translate(14%, 9%); }
-    75% { transform: translate(-8%, 13%); }
-  }
-  @keyframes ambient-drift-b {
-    0%, 100% { transform: translate(12%, 10%); }
-    25% { transform: translate(-13%, 7%); }
-    50% { transform: translate(-9%, -13%); }
-    75% { transform: translate(14%, -9%); }
-  }
-  #wallpaper[data-paused="true"] .ambient-layer { animation-play-state: paused; }
-  @media (prefers-reduced-motion: reduce) {
-    .ambient-layer { animation: none !important; will-change: auto; }
-  }
+  #ambient-canvas { display: block; width: 100%; height: 100%; }
   body::before { content: ""; position: fixed; inset: 0; z-index: 1; background: linear-gradient(180deg,rgba(0,0,0,.26),rgba(0,0,0,.53)); pointer-events: none; }
   main, #settings, footer { position: relative; z-index: 2; }
   main { width: min(100% - 2rem, 720px); margin: auto; padding: 4rem 0 2rem; text-align: center; }
@@ -92,7 +68,7 @@
 </style>
 </head>
 <body>
-<div id="wallpaper" aria-hidden="true"><div class="ambient-layer"></div><div class="ambient-layer"></div></div>
+<div id="wallpaper" aria-hidden="true"><canvas id="ambient-canvas" hidden></canvas></div>
 <main>
   <h1 id="greeting">Hello</h1>
   <form id="search-form" role="search">
@@ -297,7 +273,7 @@ function periodAt(hour) {
 }
 // Four clock-driven palettes; interpolate continuously across local midnight.
 const palettes = {
-  night: ['101a32', '34496d', '34305b', '1e5261'],
+  night: ['101a32', '425b93', '514377', '226c79'],
   dawn:  ['3d3a53', 'c38b80', '80658d', '7a879d'],
   day:   ['254a59', '6e9caa', '4c8b86', 'a4b8ae'],
   dusk:  ['3a304c', 'b17b66', '805175', '5c6495']
@@ -329,24 +305,97 @@ function greetingText(hour, mode, name) {
 function updateGreeting(now = new Date()) {
   $('greeting').textContent = greetingText(now.getHours(), profileMode, settings.name);
 }
+// Draw the moving color field directly into a small Canvas 2D surface.
+// No animated CSS transforms, WebGL, remote assets, or device-pixel-ratio cost.
+const ambientCanvas = $('ambient-canvas');
+let ambientContext = null;
+try { ambientContext = ambientCanvas.getContext('2d', { alpha: false }); }
+catch { /* The CSS background is a static fallback. */ }
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const AMBIENT_MAX_EDGE = 640;
+const AMBIENT_FRAME_MS = 80; // At most 12.5 frames/s; the motion itself is slow.
+let ambientTimer = null;
+let ambientColors = paletteAt(0);
+function ambientDimensions(width, height) {
+  const scale = Math.min(1, AMBIENT_MAX_EDGE / Math.max(1, width, height));
+  return [Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale))];
+}
+function ambientOrbits(seconds) {
+  const tau = Math.PI * 2;
+  const a = tau * (seconds % 64) / 64;
+  const b = tau * (seconds % 83) / 83;
+  const c = tau * (seconds % 107) / 107;
+  return [
+    [0.28 + 0.23 * Math.cos(a), 0.30 + 0.24 * Math.sin(a), 0.68],
+    [0.72 + 0.25 * Math.sin(b), 0.67 + 0.23 * Math.cos(b), 0.72],
+    [0.62 + 0.30 * Math.cos(c), 0.24 + 0.22 * Math.sin(c), 0.58]
+  ];
+}
+function ambientAlpha(color, alpha) {
+  // Preserve the hue at transparent stops, rather than fading toward transparent black.
+  const channels = color.startsWith('#')
+    ? [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16))
+    : color.match(/\d+/g).map(Number);
+  return 'rgba(' + channels.join(',') + ',' + alpha + ')';
+}
+function paintAmbient(seconds = Date.now() / 1000) {
+  if (!ambientContext || document.hidden) return;
+  try {
+    const [width, height] = ambientDimensions($('wallpaper').clientWidth, $('wallpaper').clientHeight);
+    if (ambientCanvas.width !== width) ambientCanvas.width = width;
+    if (ambientCanvas.height !== height) ambientCanvas.height = height;
+    const ctx = ambientContext;
+    ctx.fillStyle = ambientColors[0];
+    ctx.fillRect(0, 0, width, height);
+    const radius = Math.max(width, height);
+    ambientOrbits(reducedMotion.matches ? 0 : seconds).forEach(([x, y, size], i) => {
+      const color = ambientColors[i + 1];
+      const gradient = ctx.createRadialGradient(x * width, y * height, 0, x * width, y * height, radius * size);
+      gradient.addColorStop(0, ambientAlpha(color, 0.98));
+      gradient.addColorStop(0.42, ambientAlpha(color, 0.55));
+      gradient.addColorStop(1, ambientAlpha(color, 0));
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, width, height);
+    });
+    ambientCanvas.hidden = false;
+  } catch {
+    ambientCanvas.hidden = true;
+    ambientContext = null;
+    if (ambientTimer !== null) clearInterval(ambientTimer);
+    ambientTimer = null;
+  }
+}
 function updateAmbient(now = new Date()) {
   updateGreeting(now);
   const hour = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
   const wall = $('wallpaper');
-  const colors = paletteAt(hour);
-  ['--base', '--glow-a', '--glow-b', '--glow-c'].forEach((key, i) => wall.style.setProperty(key, colors[i]));
+  ambientColors = paletteAt(hour);
+  ['--base', '--glow-a', '--glow-b', '--glow-c'].forEach((key, i) => wall.style.setProperty(key, ambientColors[i]));
+  paintAmbient(now.getTime() / 1000);
 }
 function syncMotion() {
-  // Retain the legacy motion field in encrypted payloads for compatibility, but follow system accessibility settings only.
-  $('wallpaper').dataset.paused = String(document.hidden);
+  // Retain the legacy motion field for profile compatibility; only system accessibility settings control motion.
+  const animate = ambientContext && !document.hidden && !reducedMotion.matches;
+  if (!animate && ambientTimer !== null) {
+    clearInterval(ambientTimer);
+    ambientTimer = null;
+  }
+  if (!document.hidden) paintAmbient();
+  if (animate && ambientContext && ambientTimer === null) {
+    ambientTimer = setInterval(paintAmbient, AMBIENT_FRAME_MS);
+  }
 }
 updateAmbient();
 syncMotion();
 setInterval(() => { if (!document.hidden) updateAmbient(); }, 60000);
 document.addEventListener('visibilitychange', () => {
-  syncMotion();
   if (!document.hidden) updateAmbient();
+  syncMotion();
 });
+window.addEventListener('resize', () => paintAmbient());
+window.addEventListener('pageshow', () => { updateAmbient(); syncMotion(); });
+if (reducedMotion.addEventListener) reducedMotion.addEventListener('change', syncMotion);
+else if (reducedMotion.addListener) reducedMotion.addListener(syncMotion);
 
 function searchUrl(provider, query) {
   const [base, parameter] = Object.hasOwn(providers, provider) ? providers[provider] : providers.duckduckgo;
