@@ -1,11 +1,11 @@
-# Bonjourr
-A multi-browser lightweight replica of the Bonjourr Safari extension.
+# Marhabaa
+A lightweight, customizable, cross-browser homepage inspired by the Bonjourr Safari extension.
 
 ## Motivation
-The [Bonjourr extension](https://github.com/victrme/Bonjourr) has been [deprecated](https://ko-fi.com/post/On-why-we-wont-be-renewing-our-Apple-Developer-ac-W7W31WQTJ5). I was looking for a 1:1 replacement for a customizable homepage not just in Safari, but across other browsers, too. Hence this project.
+The [Bonjourr extension](https://github.com/victrme/Bonjourr) has been [deprecated](https://ko-fi.com/post/On-why-we-wont-be-renewing-our-Apple-Developer-ac-W7W31WQTJ5). I was looking for a 1:1 replacement for a customizable homepage not just in Safari, but across other browsers, too. Hence Marhabaa, an independent project named after the Arabic greeting *marhaba*, with a doubled final ‘a’ as a nod to its inspiration. Marhabaa is not affiliated with Bonjourr.
 
 ## Functional specifications
-Replicates the key features of Bonjourr:
+Marhabaa provides the following features:
 - Displays a peaceful, non-intrusive background image from Unsplash. The image rotates and is picked based on time of day.
 - Greets the user based on time of day (Good morning, Good afternoon, Good evening).
 - Displays basic weather and temperature at the user's location.
