@@ -4,3 +4,4 @@ marhabaa-settings.json
 marhabaa-personal.html
 *.key
 .env
+.DS_Store
