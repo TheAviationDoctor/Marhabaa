@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Bonjourr</title>
+<style>
+  :root { color-scheme: dark; font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; color: #fff; background: #202d36; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+  #wallpaper { position: fixed; inset: 0; z-index: -2; background: linear-gradient(145deg,#566f79,#233745 65%,#16242e); background-size: cover; background-position: center; }
+  #wallpaper[data-period="morning"] { background-color: #647d87; }
+  #wallpaper[data-period="evening"] { background-color: #182638; }
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(180deg,rgba(0,0,0,.26),rgba(0,0,0,.53)); pointer-events: none; }
+  main { width: min(100% - 2rem, 720px); margin: auto; padding: 4rem 0 2rem; text-align: center; }
+  h1 { font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 400; letter-spacing: -.04em; margin: 0 0 .6rem; text-shadow: 0 2px 12px #0007; }
+  h2 { font-size: 1.1rem; font-weight: 600; margin: 0 0 .8rem; }
+  p { line-height: 1.5; }
+  a { color: inherit; }
+  button, input, select { font: inherit; color: inherit; min-width: 0; }
+  button, select { cursor: pointer; }
+  button, input, select { border: 1px solid #ffffff40; border-radius: .6rem; background: #16222b; padding: .65rem .8rem; }
+  button:hover { background: #334653; }
+  :focus-visible { outline: 2px solid #c4e8ff; outline-offset: 3px; }
+  #weather { display: flex; justify-content: center; align-items: center; gap: .65rem; flex-wrap: wrap; min-height: 2.1rem; }
+  #weather-text { text-shadow: 0 1px 6px #000; }
+  #weather-credit { font-size: .72rem; }
+  #search-form { display: flex; gap: .5rem; padding: .5rem; margin: 2rem auto; border-radius: 1rem; background: #14212bd9; border: 1px solid #ffffff35; }
+  #query { flex: 1; background: transparent; border-color: transparent; }
+  #query::placeholder { color: #d0d8dd; }
+  #search-form button { background: #334653; }
+  #bookmarks { display: grid; grid-template-columns: repeat(auto-fill,minmax(92px,1fr)); list-style: none; padding: 0; margin: 0; gap: 1rem .5rem; }
+  #bookmarks a { display: flex; align-items: center; flex-direction: column; gap: .55rem; text-decoration: none; padding: .5rem .2rem; border-radius: .8rem; }
+  #bookmarks a:hover { background: #14212b99; }
+  .icon { position: relative; width: 60px; height: 60px; display: grid; place-items: center; border-radius: 1rem; background: #eef2f4; color: #344550; font-size: 1.65rem; font-weight: 600; box-shadow: 0 3px 12px #0003; overflow: hidden; }
+  .icon img { position: absolute; inset: 8px; width: 44px; height: 44px; object-fit: contain; background: #eef2f4; }
+  .bookmark-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85rem; text-shadow: 0 1px 6px #000; }
+  footer { padding: 1rem; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: .8rem; }
+  footer a { font-size: .75rem; text-shadow: 0 1px 5px #000; }
+  #settings { width: min(100% - 2rem, 720px); margin: 1rem auto; padding: 1.25rem; border: 1px solid #ffffff35; border-radius: 1rem; background: #16222bf5; }
+  #settings section + section { margin-top: 1.5rem; border-top: 1px solid #ffffff30; padding-top: 1.25rem; }
+  #settings label { display: block; margin: .5rem 0; }
+  #settings input:not([type="checkbox"]):not([type="file"]) { width: 100%; margin-top: .3rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
+  .hint { font-size: .85rem; color: #d3dde3; }
+  #manage-list { padding: 0; list-style: none; }
+  #manage-list li { display: flex; align-items: center; gap: .5rem; padding: .5rem 0; }
+  #manage-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  [hidden] { display: none !important; }
+  @media (max-width: 480px) {
+    #search-form { flex-wrap: wrap; }
+    #query { flex-basis: 100%; }
+    #provider { flex: 1; }
+    main { padding-top: 2rem; }
+  }
+</style>
+</head>
+<body>
+<div id="wallpaper" aria-hidden="true"></div>
+<main>
+  <h1 id="greeting">Hello</h1>
+  <div id="weather">
+    <span id="weather-text" role="status"></span>
+    <button id="weather-enable" type="button">Enable local weather</button>
+    <span id="weather-credit" hidden><a href="https://open-meteo.com/">Open-Meteo</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span>
+  </div>
+  <form id="search-form" role="search">
+    <select id="provider" aria-label="Search provider">
+      <option value="duckduckgo">DuckDuckGo</option>
+      <option value="google">Google</option>
+      <option value="bing">Bing</option>
+      <option value="brave">Brave</option>
+      <option value="ecosia">Ecosia</option>
+      <option value="startpage">Startpage</option>
+    </select>
+    <input id="query" type="search" aria-label="Search the web" placeholder="Search the web" autocomplete="off" required>
+    <button type="submit">Search</button>
+  </form>
+  <section aria-label="Favorite bookmarks">
+    <ul id="bookmarks"></ul>
+    <button id="add-first" type="button">Add your favorites</button>
+  </section>
+</main>
+<aside id="settings" aria-label="Settings" hidden>
+  <h2>Settings</h2>
+  <p id="storage-warning" class="hint" role="status" hidden>Browser storage is unavailable. Changes may be lost when you close this page.</p>
+  <section aria-label="Weather settings">
+    <h2>Weather</h2>
+    <p class="hint">Your browser asks for permission to locate you. Approximate coordinates (rounded to two decimal places) are sent to Open-Meteo. No IP-location service is used.</p>
+    <label><input id="weather-opt-in" type="checkbox"> Enable weather using browser location</label>
+    <div class="actions"><button id="weather-refresh" type="button">Refresh weather</button><button id="weather-disable" type="button">Disable weather</button></div>
+    <form id="manual-weather">
+      <p class="hint">If browser location is unavailable, enter coordinates instead. These are stored in this browser.</p>
+      <label>Latitude <input id="latitude" type="number" min="-90" max="90" step="any" required placeholder="e.g. 1.35"></label>
+      <label>Longitude <input id="longitude" type="number" min="-180" max="180" step="any" required placeholder="e.g. 103.82"></label>
+      <button type="submit">Use these coordinates</button>
+    </form>
+  </section>
+  <section aria-label="Manage favorites">
+    <h2>Favorites</h2>
+    <p class="hint">Add individual links or import an HTML bookmarks export from your browser. Folder structure is flattened. Only HTTP and HTTPS links are accepted. Icons are requested directly from each linked website.</p>
+    <form id="bookmark-form">
+      <label>Name <input id="bookmark-name" maxlength="120" required></label>
+      <label>URL <input id="bookmark-url" type="url" placeholder="https://example.com" required></label>
+      <div class="actions">
+        <button id="bookmark-save" type="submit">Add favorite</button>
+        <button id="bookmark-cancel" type="button" hidden>Cancel edit</button>
+      </div>
+    </form>
+    <label>Import bookmarks <input id="bookmark-import" type="file" accept=".html,.htm,text/html"></label>
+    <p id="bookmark-message" role="status" class="hint"></p>
+    <ul id="manage-list"></ul>
+    <button id="bookmark-export" type="button">Export favorites as HTML</button>
+  </section>
+  <div class="actions"><button id="settings-close" type="button">Close settings</button></div>
+</aside>
+<footer>
+  <a id="photo-credit" href="https://unsplash.com/" target="_blank" rel="noopener noreferrer" hidden>Photo from Unsplash</a>
+  <button id="settings-toggle" type="button" aria-controls="settings" aria-expanded="false">Settings</button>
+</footer>
+<noscript>This homepage requires JavaScript for search, weather, and favorites.</noscript>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const STORAGE_KEY = 'bonjourr.settings.v1';
+const providers = {
+  duckduckgo: ['https://duckduckgo.com/', 'q'],
+  google: ['https://www.google.com/search', 'q'],
+  bing: ['https://www.bing.com/search', 'q'],
+  brave: ['https://search.brave.com/search', 'q'],
+  ecosia: ['https://www.ecosia.org/search', 'q'],
+  startpage: ['https://www.startpage.com/sp/search', 'query']
+};
+const photos = {
+  morning: ['1470252649378-9c29740c9fa8', '1470071459604-3b5ec3a7fe05'],
+  afternoon: ['1501785888041-af3ef285b470', '1470770841072-f978cf4d019e'],
+  evening: ['1519681393784-d120267933ba', '1475274047050-1d0c0975c63e']
+};
+function safeUrl(value) {
+  if (typeof value !== 'string') return null;
+  try {
+    const url = new URL(value.trim());
+    return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? url.href : null;
+  } catch { return null; }
+}
+function cleanBookmarks(values) {
+  const items = new Map();
+  for (const item of Array.isArray(values) ? values : []) {
+    const url = safeUrl(item?.url);
+    if (!url || items.has(url)) continue;
+    const name = (typeof item.name === 'string' ? item.name.trim() : '').slice(0,120) || new URL(url).hostname;
+    items.set(url, { name, url });
+  }
+  return [...items.values()].sort((a,b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.url.localeCompare(b.url));
+}
+function validCoordinates(value) {
+  return value && Number.isFinite(value.lat) && Number.isFinite(value.lon) &&
+    Math.abs(value.lat) <= 90 && Math.abs(value.lon) <= 180;
+}
+function loadSettings() {
+  let data = {};
+  try {
+    data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {};
+    // Probe writes as well as reads: some privacy modes reject only writes.
+    localStorage.setItem(STORAGE_KEY + '.probe', '1');
+    localStorage.removeItem(STORAGE_KEY + '.probe');
+  } catch { $('storage-warning').hidden = false; }
+  return {
+    provider: Object.hasOwn(providers, data.provider) ? data.provider : 'duckduckgo',
+    weather: data.weather === true,
+    coordinates: validCoordinates(data.coordinates) ? data.coordinates : null,
+    bookmarks: cleanBookmarks(data.bookmarks)
+  };
+}
+const settings = loadSettings();
+function saveSettings() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); }
+  catch { $('storage-warning').hidden = false; }
+}
+function periodAt(hour) {
+  return hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 18 ? 'afternoon' : 'evening';
+}
+function dayIndex(date) {
+  return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+}
+function photoFor(date) {
+  const pool = photos[periodAt(date.getHours())];
+  return pool[((dayIndex(date) % pool.length) + pool.length) % pool.length];
+}
+let wallpaperKey = '';
+function updateGreeting(now = new Date()) {
+  const period = periodAt(now.getHours());
+  $('greeting').textContent = 'Good ' + period;
+  const photo = photoFor(now);
+  if (wallpaperKey === photo) return;
+  wallpaperKey = photo;
+  const wall = $('wallpaper');
+  wall.dataset.period = period;
+  wall.style.backgroundImage = {
+    morning: 'linear-gradient(145deg,#758f9a,#354b57)',
+    afternoon: 'linear-gradient(145deg,#566f79,#233745)',
+    evening: 'linear-gradient(145deg,#394760,#142237)'
+  }[period];
+  $('photo-credit').hidden = true;
+  const imageUrl = 'https://images.unsplash.com/photo-' + photo + '?auto=format&fit=crop&w=1920&q=75';
+  const image = new Image();
+  image.referrerPolicy = 'no-referrer';
+  image.onload = () => {
+    if (wallpaperKey !== photo) return;
+    wall.style.backgroundImage = 'url("' + imageUrl + '")';
+    $('photo-credit').href = imageUrl;
+    $('photo-credit').hidden = false;
+  };
+  image.onerror = () => { if (wallpaperKey === photo) wallpaperKey = ''; };
+  image.src = imageUrl;
+}
+updateGreeting();
+setInterval(() => updateGreeting(), 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) updateGreeting(); });
+
+function searchUrl(provider, query) {
+  const [base, parameter] = Object.hasOwn(providers, provider) ? providers[provider] : providers.duckduckgo;
+  const url = new URL(base);
+  url.searchParams.set(parameter, query);
+  return url.href;
+}
+$('provider').value = settings.provider;
+$('provider').addEventListener('change', () => {
+  settings.provider = $('provider').value;
+  saveSettings();
+});
+$('search-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const query = $('query').value.trim();
+  if (query) location.assign(searchUrl(settings.provider, query));
+});
+
+function describeWeather(code, isDay) {
+  if (code === 0) return isDay === 0 ? 'Clear night' : 'Clear sky';
+  if (code === 1) return 'Mostly clear';
+  if (code === 2) return 'Partly cloudy';
+  if (code === 3) return 'Overcast';
+  if ([45,48].includes(code)) return 'Fog';
+  if ([51,53,55,56,57].includes(code)) return 'Drizzle';
+  if ([61,63,65,66,67].includes(code)) return 'Rain';
+  if ([71,73,75,77,85,86].includes(code)) return 'Snow';
+  if ([80,81,82].includes(code)) return 'Rain showers';
+  if ([95,96,99].includes(code)) return 'Thunderstorms';
+  return 'Current temperature';
+}
+let weatherRequest = 0;
+let weatherController;
+function setWeatherText(message, hasData = false) {
+  $('weather-text').textContent = message;
+  $('weather-credit').hidden = !hasData;
+}
+async function fetchWeather(coords, request) {
+  if (request !== weatherRequest) return;
+  const controller = new AbortController();
+  weatherController = controller;
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const url = new URL('https://api.open-meteo.com/v1/forecast');
+    url.search = new URLSearchParams({
+      latitude: coords.lat.toFixed(2), longitude: coords.lon.toFixed(2),
+      current: 'temperature_2m,weather_code,is_day', temperature_unit: 'celsius'
+    });
+    const response = await fetch(url, { signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
+    if (!response.ok) throw new Error('Weather service unavailable');
+    const { current } = await response.json();
+    if (!Number.isFinite(current?.temperature_2m)) throw new Error('Invalid weather data');
+    if (request === weatherRequest) {
+      setWeatherText(Math.round(current.temperature_2m) + ' °C · ' + describeWeather(current.weather_code, current.is_day), true);
+    }
+  } catch {
+    if (request === weatherRequest) setWeatherText('Weather unavailable — try refreshing in Settings.');
+  } finally { clearTimeout(timeout); }
+}
+function syncWeatherControls() {
+  $('weather-opt-in').checked = settings.weather && !settings.coordinates;
+  $('weather-enable').hidden = settings.weather;
+  if (settings.coordinates) {
+    $('latitude').value = settings.coordinates.lat;
+    $('longitude').value = settings.coordinates.lon;
+  }
+}
+function refreshWeather() {
+  const request = ++weatherRequest;
+  weatherController?.abort();
+  syncWeatherControls();
+  if (!settings.weather) { setWeatherText(''); return; }
+  setWeatherText('Loading local weather…');
+  if (settings.coordinates) { fetchWeather(settings.coordinates, request); return; }
+  if (!navigator.geolocation) { setWeatherText('Location unavailable — enter coordinates in Settings.'); return; }
+  try {
+    navigator.geolocation.getCurrentPosition(position => {
+      fetchWeather({ lat: position.coords.latitude, lon: position.coords.longitude }, request);
+    }, () => {
+      if (request === weatherRequest) setWeatherText('Location unavailable — enter coordinates in Settings.');
+    }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+  } catch { setWeatherText('Location unavailable — enter coordinates in Settings.'); }
+}
+function enableLocation(enabled) {
+  settings.weather = enabled;
+  settings.coordinates = null;
+  $('latitude').value = '';
+  $('longitude').value = '';
+  saveSettings();
+  refreshWeather();
+}
+$('weather-enable').addEventListener('click', () => enableLocation(true));
+$('weather-opt-in').addEventListener('change', () => enableLocation($('weather-opt-in').checked));
+$('weather-refresh').addEventListener('click', refreshWeather);
+$('weather-disable').addEventListener('click', () => enableLocation(false));
+$('manual-weather').addEventListener('submit', event => {
+  event.preventDefault();
+  const coords = { lat: $('latitude').valueAsNumber, lon: $('longitude').valueAsNumber };
+  if (!validCoordinates(coords)) return;
+  settings.coordinates = { lat: Number(coords.lat.toFixed(2)), lon: Number(coords.lon.toFixed(2)) };
+  settings.weather = true;
+  saveSettings();
+  refreshWeather();
+});
+refreshWeather();
+setInterval(() => { if (!document.hidden && settings.weather) refreshWeather(); }, 30 * 60000);
+
+let editingUrl = null;
+function resetEditor() {
+  editingUrl = null;
+  $('bookmark-form').reset();
+  $('bookmark-save').textContent = 'Add favorite';
+  $('bookmark-cancel').hidden = true;
+}
+function changeBookmarks(items, message) {
+  settings.bookmarks = cleanBookmarks(items);
+  saveSettings();
+  renderBookmarks();
+  $('bookmark-message').textContent = message;
+}
+function renderBookmarks() {
+  const grid = $('bookmarks');
+  const list = $('manage-list');
+  grid.replaceChildren();
+  list.replaceChildren();
+  $('add-first').hidden = settings.bookmarks.length > 0;
+  for (const item of settings.bookmarks) {
+    const li = document.createElement('li');
+    const link = document.createElement('a');
+    link.href = item.url;
+    link.title = item.name;
+    const icon = document.createElement('span');
+    icon.className = 'icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = Array.from(item.name)[0].toLocaleUpperCase();
+    const img = document.createElement('img');
+    img.alt = '';
+    img.loading = 'lazy';
+    img.referrerPolicy = 'no-referrer';
+    img.hidden = true;
+    img.addEventListener('load', () => { img.hidden = false; });
+    img.addEventListener('error', () => img.remove());
+    img.src = new URL('/favicon.ico', item.url).href;
+    icon.append(img);
+    const name = document.createElement('span');
+    name.className = 'bookmark-name';
+    name.textContent = item.name;
+    link.append(icon, name);
+    li.append(link);
+    grid.append(li);
+    const entry = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = item.name;
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.textContent = 'Edit';
+    edit.setAttribute('aria-label', 'Edit ' + item.name);
+    edit.addEventListener('click', () => {
+      editingUrl = item.url;
+      $('bookmark-name').value = item.name;
+      $('bookmark-url').value = item.url;
+      $('bookmark-save').textContent = 'Save favorite';
+      $('bookmark-cancel').hidden = false;
+      $('bookmark-name').focus();
+    });
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Remove';
+    remove.setAttribute('aria-label', 'Remove ' + item.name);
+    remove.addEventListener('click', () => {
+      if (editingUrl === item.url) resetEditor();
+      changeBookmarks(settings.bookmarks.filter(bookmark => bookmark.url !== item.url), 'Favorite removed.');
+    });
+    entry.append(label, edit, remove);
+    list.append(entry);
+  }
+}
+$('bookmark-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const url = safeUrl($('bookmark-url').value);
+  const name = $('bookmark-name').value.trim();
+  if (!url || !name) { $('bookmark-message').textContent = 'Enter a name and a valid HTTP or HTTPS URL.'; return; }
+  if (settings.bookmarks.some(item => item.url === url && item.url !== editingUrl)) {
+    $('bookmark-message').textContent = 'That URL is already a favorite.'; return;
+  }
+  changeBookmarks([...settings.bookmarks.filter(item => item.url !== editingUrl), { name, url }], editingUrl ? 'Favorite updated.' : 'Favorite added.');
+  resetEditor();
+});
+$('bookmark-cancel').addEventListener('click', resetEditor);
+$('bookmark-import').addEventListener('change', async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  try {
+    if (file.size > 5 * 1024 * 1024) throw new Error('Choose a bookmark export smaller than 5 MB.');
+    // Template content is inert; imported markup is never inserted into the page.
+    const template = document.createElement('template');
+    template.innerHTML = await file.text();
+    const items = Array.from(template.content.querySelectorAll('a[href]'), a => ({ name: a.textContent, url: a.getAttribute('href') }));
+    const before = settings.bookmarks.length;
+    const merged = cleanBookmarks([...settings.bookmarks, ...items]);
+    changeBookmarks(merged, 'Imported ' + (merged.length - before) + ' new favorites.');
+  } catch (error) { $('bookmark-message').textContent = error.message || 'Unable to import bookmarks.'; }
+  finally { event.target.value = ''; }
+});
+function escapeHtml(value) {
+  return value.replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
+}
+$('bookmark-export').addEventListener('click', () => {
+  const lines = ['<!DOCTYPE NETSCAPE-Bookmark-file-1>', '<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">', '<TITLE>Bonjourr Favorites</TITLE>', '<H1>Bonjourr Favorites</H1>', '<DL><p>'];
+  for (const { name, url } of settings.bookmarks) lines.push('<DT><A HREF="' + escapeHtml(url) + '">' + escapeHtml(name) + '</A>');
+  lines.push('</DL><p>');
+  const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/html;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'bonjourr-favorites.html';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+renderBookmarks();
+function toggleSettings(open) {
+  $('settings').hidden = !open;
+  $('settings-toggle').setAttribute('aria-expanded', String(open));
+  if (open) $('settings').scrollIntoView({ block: 'nearest' });
+  else $('settings-toggle').focus();
+}
+$('settings-toggle').addEventListener('click', () => toggleSettings($('settings').hidden));
+$('settings-close').addEventListener('click', () => toggleSettings(false));
+$('add-first').addEventListener('click', () => { toggleSettings(true); $('bookmark-name').focus(); });
+</script>
+</body>
+</html>
