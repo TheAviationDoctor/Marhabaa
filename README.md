@@ -2,7 +2,7 @@
 A lightweight, customizable, cross-browser homepage inspired by the Bonjourr Safari extension.
 
 ## Motivation
-The [Bonjourr extension](https://github.com/victrme/Bonjourr) has been [deprecated](https://ko-fi.com/post/On-why-we-wont-be-renewing-our-Apple-Developer-ac-W7W31WQTJ5). I was looking for a 1:1 replacement for a customizable homepage not just in Safari, but across other browsers, too. Hence Marhabaa, an independent project named after the Arabic greeting *marhaba*, with a doubled final ‘a’ as a nod to its inspiration. Marhabaa is not affiliated with Bonjourr.
+The [Bonjourr extension](https://github.com/victrme/Bonjourr) has been [deprecated](https://ko-fi.com/post/On-why-we-wont-be-renewing-our-Apple-Developer-ac-W7W31WQTJ5). I was looking for a near-replacement with a customizable homepage not just in Safari, but across other browsers, too. Hence Marhabaa, an independent project named after the Arabic greeting *marhaba*, with a doubled final ‘a’ as a nod to its inspiration. Marhabaa is not affiliated with Bonjourr.
 
 ## Functional specifications
 Marhabaa provides the following features:
