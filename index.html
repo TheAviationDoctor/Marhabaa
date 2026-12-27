@@ -13,33 +13,40 @@
   body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; isolation: isolate; }
   #wallpaper {
     --base: #101a32; --glow-a: #34496d; --glow-b: #34305b; --glow-c: #1e5261;
-    position: fixed; inset: 0; z-index: -2; overflow: hidden;
+    position: fixed; inset: 0; z-index: 0; overflow: hidden;
     background: var(--base); pointer-events: none;
   }
-  .ambient-layer { position: absolute; inset: -24%; will-change: transform; }
+  /* Explicit non-negative stacking avoids burying animated layers behind the page.
+     Oversized layers stay edge-to-edge throughout their slow, linear drift. */
+  .ambient-layer { position: absolute; inset: -35%; }
   .ambient-layer:first-child {
-    background: radial-gradient(ellipse at 28% 33%, var(--glow-a) 0%, transparent 57%),
-                radial-gradient(ellipse at 75% 72%, var(--glow-b) 0%, transparent 55%);
-    animation: ambient-drift-a 110s ease-in-out infinite alternate;
+    background: radial-gradient(ellipse at 28% 33%, var(--glow-a) 0%, transparent 54%),
+                radial-gradient(ellipse at 75% 72%, var(--glow-b) 0%, transparent 52%);
+    animation: ambient-drift-a 64s linear infinite;
   }
   .ambient-layer:last-child {
-    background: radial-gradient(ellipse at 76% 24%, var(--glow-c) 0%, transparent 56%);
+    background: radial-gradient(ellipse at 76% 24%, var(--glow-c) 0%, transparent 53%);
     opacity: .78;
-    animation: ambient-drift-b 145s ease-in-out infinite alternate;
+    animation: ambient-drift-b 83s linear infinite;
   }
   @keyframes ambient-drift-a {
-    from { transform: translate3d(-5%, 2%, 0) scale(1.04) rotate(-4deg); }
-    to { transform: translate3d(6%, -4%, 0) scale(1.13) rotate(5deg); }
+    0%, 100% { transform: translate(-12%, -8%); }
+    25% { transform: translate(10%, -12%); }
+    50% { transform: translate(14%, 9%); }
+    75% { transform: translate(-8%, 13%); }
   }
   @keyframes ambient-drift-b {
-    from { transform: translate3d(4%, -5%, 0) scale(1.08); }
-    to { transform: translate3d(-7%, 6%, 0) scale(1.17); }
+    0%, 100% { transform: translate(12%, 10%); }
+    25% { transform: translate(-13%, 7%); }
+    50% { transform: translate(-9%, -13%); }
+    75% { transform: translate(14%, -9%); }
   }
   #wallpaper[data-paused="true"] .ambient-layer { animation-play-state: paused; }
   @media (prefers-reduced-motion: reduce) {
     .ambient-layer { animation: none !important; will-change: auto; }
   }
-  body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(180deg,rgba(0,0,0,.26),rgba(0,0,0,.53)); pointer-events: none; }
+  body::before { content: ""; position: fixed; inset: 0; z-index: 1; background: linear-gradient(180deg,rgba(0,0,0,.26),rgba(0,0,0,.53)); pointer-events: none; }
+  main, #settings, footer { position: relative; z-index: 2; }
   main { width: min(100% - 2rem, 720px); margin: auto; padding: 4rem 0 2rem; text-align: center; }
   h1 { font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 400; letter-spacing: -.04em; margin: 0 0 .6rem; text-shadow: 0 2px 12px #0007; }
   h2 { font-size: 1.1rem; font-weight: 600; margin: 0 0 .8rem; }
@@ -61,7 +68,7 @@
   .icon img { position: absolute; inset: 8px; width: 44px; height: 44px; object-fit: contain; background: #eef2f4; }
   .bookmark-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85rem; text-shadow: 0 1px 6px #000; }
   footer { min-height: 76px; padding: 1rem 5rem 1rem 1rem; display: flex; justify-content: flex-end; align-items: flex-end; flex-wrap: wrap; gap: .8rem; }
-  #settings-toggle { position: fixed; z-index: 2; right: 1rem; bottom: 1rem; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: #263846; }
+  #settings-toggle { position: fixed; z-index: 3; right: 1rem; bottom: 1rem; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: #263846; }
   #settings-toggle:hover { background: #3c5261; }
   #settings-toggle[aria-expanded="true"] { background: #0c151e; border-color: #a3bbc8; box-shadow: inset 0 2px 5px #0009; }
   #settings-toggle svg { width: 22px; height: 22px; pointer-events: none; }
@@ -91,16 +98,19 @@
   <form id="search-form" role="search">
     <select id="provider" aria-label="Search provider">
       <optgroup label="Web search">
-      <option value="duckduckgo">DuckDuckGo</option>
-      <option value="google">Google</option>
-      <option value="bing">Bing</option>
-      <option value="brave">Brave</option>
-      <option value="ecosia">Ecosia</option>
-      <option value="startpage">Startpage</option>
+        <option value="bing">Bing</option>
+        <option value="brave">Brave</option>
+        <option value="duckduckgo" selected>DuckDuckGo</option>
+        <option value="ecosia">Ecosia</option>
+        <option value="google">Google</option>
+        <option value="startpage">Startpage</option>
       </optgroup>
       <optgroup label="AI assistants">
         <option value="chatgpt">ChatGPT</option>
         <option value="claude">Claude</option>
+      </optgroup>
+      <optgroup label="Reference">
+        <option value="wikipedia">Wikipedia</option>
       </optgroup>
     </select>
     <input id="query" type="search" aria-label="Search the web" placeholder="Search the web" autocomplete="off" required>
@@ -186,7 +196,8 @@ const providers = {
   startpage: ['https://www.startpage.com/sp/search', 'query'],
   // Browser deep links, not API calls; destination sites control submission behavior.
   chatgpt: ['https://chatgpt.com/', 'q'],
-  claude: ['https://claude.ai/new', 'q']
+  claude: ['https://claude.ai/new', 'q'],
+  wikipedia: ['https://en.wikipedia.org/w/index.php?title=Special%3ASearch', 'search']
 };
 function safeUrl(value) {
   if (typeof value !== 'string') return null;
@@ -345,7 +356,7 @@ function searchUrl(provider, query) {
 }
 function syncQueryControls() {
   const assistant = settings.provider === 'chatgpt' ? 'ChatGPT' : settings.provider === 'claude' ? 'Claude' : null;
-  const label = assistant ? 'Ask ' + assistant : 'Search the web';
+  const label = assistant ? 'Ask ' + assistant : settings.provider === 'wikipedia' ? 'Search Wikipedia' : 'Search the web';
   $('query').placeholder = label;
   $('query').setAttribute('aria-label', label);
   $('query-submit').textContent = assistant ? 'Ask' : 'Search';
