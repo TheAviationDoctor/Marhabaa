@@ -13,33 +13,40 @@
   body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; isolation: isolate; }
   #wallpaper {
     --base: #101a32; --glow-a: #34496d; --glow-b: #34305b; --glow-c: #1e5261;
-    position: fixed; inset: 0; z-index: -2; overflow: hidden;
+    position: fixed; inset: 0; z-index: 0; overflow: hidden;
     background: var(--base); pointer-events: none;
   }
-  .ambient-layer { position: absolute; inset: -24%; will-change: transform; }
+  /* Explicit non-negative stacking avoids burying animated layers behind the page.
+     Oversized layers stay edge-to-edge throughout their slow, linear drift. */
+  .ambient-layer { position: absolute; inset: -35%; }
   .ambient-layer:first-child {
-    background: radial-gradient(ellipse at 28% 33%, var(--glow-a) 0%, transparent 57%),
-                radial-gradient(ellipse at 75% 72%, var(--glow-b) 0%, transparent 55%);
-    animation: ambient-drift-a 110s ease-in-out infinite alternate;
+    background: radial-gradient(ellipse at 28% 33%, var(--glow-a) 0%, transparent 54%),
+                radial-gradient(ellipse at 75% 72%, var(--glow-b) 0%, transparent 52%);
+    animation: ambient-drift-a 64s linear infinite;
   }
   .ambient-layer:last-child {
-    background: radial-gradient(ellipse at 76% 24%, var(--glow-c) 0%, transparent 56%);
+    background: radial-gradient(ellipse at 76% 24%, var(--glow-c) 0%, transparent 53%);
     opacity: .78;
-    animation: ambient-drift-b 145s ease-in-out infinite alternate;
+    animation: ambient-drift-b 83s linear infinite;
   }
   @keyframes ambient-drift-a {
-    from { transform: translate3d(-5%, 2%, 0) scale(1.04) rotate(-4deg); }
-    to { transform: translate3d(6%, -4%, 0) scale(1.13) rotate(5deg); }
+    0%, 100% { transform: translate(-12%, -8%); }
+    25% { transform: translate(10%, -12%); }
+    50% { transform: translate(14%, 9%); }
+    75% { transform: translate(-8%, 13%); }
   }
   @keyframes ambient-drift-b {
-    from { transform: translate3d(4%, -5%, 0) scale(1.08); }
-    to { transform: translate3d(-7%, 6%, 0) scale(1.17); }
+    0%, 100% { transform: translate(12%, 10%); }
+    25% { transform: translate(-13%, 7%); }
+    50% { transform: translate(-9%, -13%); }
+    75% { transform: translate(14%, -9%); }
   }
   #wallpaper[data-paused="true"] .ambient-layer { animation-play-state: paused; }
   @media (prefers-reduced-motion: reduce) {
     .ambient-layer { animation: none !important; will-change: auto; }
   }
-  body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(180deg,rgba(0,0,0,.26),rgba(0,0,0,.53)); pointer-events: none; }
+  body::before { content: ""; position: fixed; inset: 0; z-index: 1; background: linear-gradient(180deg,rgba(0,0,0,.26),rgba(0,0,0,.53)); pointer-events: none; }
+  main, #settings, footer { position: relative; z-index: 2; }
   main { width: min(100% - 2rem, 720px); margin: auto; padding: 4rem 0 2rem; text-align: center; }
   h1 { font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 400; letter-spacing: -.04em; margin: 0 0 .6rem; text-shadow: 0 2px 12px #0007; }
   h2 { font-size: 1.1rem; font-weight: 600; margin: 0 0 .8rem; }
@@ -61,7 +68,7 @@
   .icon img { position: absolute; inset: 8px; width: 44px; height: 44px; object-fit: contain; background: #eef2f4; }
   .bookmark-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85rem; text-shadow: 0 1px 6px #000; }
   footer { min-height: 76px; padding: 1rem 5rem 1rem 1rem; display: flex; justify-content: flex-end; align-items: flex-end; flex-wrap: wrap; gap: .8rem; }
-  #settings-toggle { position: fixed; z-index: 2; right: 1rem; bottom: 1rem; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: #263846; }
+  #settings-toggle { position: fixed; z-index: 3; right: 1rem; bottom: 1rem; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: #263846; }
   #settings-toggle:hover { background: #3c5261; }
   #settings-toggle[aria-expanded="true"] { background: #0c151e; border-color: #a3bbc8; box-shadow: inset 0 2px 5px #0009; }
   #settings-toggle svg { width: 22px; height: 22px; pointer-events: none; }
@@ -91,16 +98,19 @@
   <form id="search-form" role="search">
     <select id="provider" aria-label="Search provider">
       <optgroup label="Web search">
-      <option value="duckduckgo">DuckDuckGo</option>
-      <option value="google">Google</option>
-      <option value="bing">Bing</option>
-      <option value="brave">Brave</option>
-      <option value="ecosia">Ecosia</option>
-      <option value="startpage">Startpage</option>
+        <option value="bing">Bing</option>
+        <option value="brave">Brave</option>
+        <option value="duckduckgo" selected>DuckDuckGo</option>
+        <option value="ecosia">Ecosia</option>
+        <option value="google">Google</option>
+        <option value="startpage">Startpage</option>
       </optgroup>
       <optgroup label="AI assistants">
         <option value="chatgpt">ChatGPT</option>
         <option value="claude">Claude</option>
+      </optgroup>
+      <optgroup label="Reference">
+        <option value="wikipedia">Wikipedia</option>
       </optgroup>
     </select>
     <input id="query" type="search" aria-label="Search the web" placeholder="Search the web" autocomplete="off" required>
@@ -117,6 +127,10 @@
     <h2>Personal profile</h2>
     <p id="profile-status" class="hint" role="status">Checking local profile…</p>
     <p class="hint">An encrypted profile contains bookmarks, favicons, and preferences. Publish only the encrypted file. Keep the provisioning link in a password manager; it is the key and cannot be recovered here after setup.</p>
+    <form id="profile-name-form" hidden>
+      <label>Your name <input id="profile-name" type="text" maxlength="80" autocomplete="off" placeholder="Name used in your greeting"></label>
+      <div class="actions"><button id="profile-name-save" type="submit">Save name</button></div>
+    </form>
     <div class="actions" id="profile-actions">
       <button id="profile-create" type="button" disabled>Create encrypted profile</button>
       <button id="profile-export" type="button" disabled>Export encrypted profile</button>
@@ -182,7 +196,8 @@ const providers = {
   startpage: ['https://www.startpage.com/sp/search', 'query'],
   // Browser deep links, not API calls; destination sites control submission behavior.
   chatgpt: ['https://chatgpt.com/', 'q'],
-  claude: ['https://claude.ai/new', 'q']
+  claude: ['https://claude.ai/new', 'q'],
+  wikipedia: ['https://en.wikipedia.org/w/index.php?title=Special%3ASearch', 'search']
 };
 function safeUrl(value) {
   if (typeof value !== 'string') return null;
@@ -212,9 +227,13 @@ function cleanBookmarks(values) {
   }
   return [...items.values()].sort((a,b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.url.localeCompare(b.url));
 }
+function normalizeProfileName(value) {
+  return typeof value === 'string' ? Array.from(value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim()).slice(0, 80).join('') : '';
+}
 function normalizeSettings(data) {
   data = data && typeof data === 'object' ? data : {};
   return {
+    name: normalizeProfileName(data.name),
     provider: Object.hasOwn(providers, data.provider) ? data.provider : 'duckduckgo',
     motion: data.motion !== false,
     bookmarks: cleanBookmarks(data.bookmarks)
@@ -302,8 +321,16 @@ function paletteAt(hour) {
   const eased = linear * linear * (3 - 2 * linear);
   return palettes[from].map((color, i) => mixHex(color, palettes[to][i], eased));
 }
+function greetingText(hour, mode, name) {
+  const greeting = 'Good ' + periodAt(hour);
+  const personalName = mode === 'encrypted' ? normalizeProfileName(name) : '';
+  return personalName ? greeting + ', ' + personalName : greeting;
+}
+function updateGreeting(now = new Date()) {
+  $('greeting').textContent = greetingText(now.getHours(), profileMode, settings.name);
+}
 function updateAmbient(now = new Date()) {
-  $('greeting').textContent = 'Good ' + periodAt(now.getHours());
+  updateGreeting(now);
   const hour = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
   const wall = $('wallpaper');
   const colors = paletteAt(hour);
@@ -329,7 +356,7 @@ function searchUrl(provider, query) {
 }
 function syncQueryControls() {
   const assistant = settings.provider === 'chatgpt' ? 'ChatGPT' : settings.provider === 'claude' ? 'Claude' : null;
-  const label = assistant ? 'Ask ' + assistant : 'Search the web';
+  const label = assistant ? 'Ask ' + assistant : settings.provider === 'wikipedia' ? 'Search Wikipedia' : 'Search the web';
   $('query').placeholder = label;
   $('query').setAttribute('aria-label', label);
   $('query-submit').textContent = assistant ? 'Ask' : 'Search';
@@ -615,13 +642,13 @@ function packProfile(value) {
     if (!ids.has(icon)) { ids.set(icon, icons.length); icons.push(icon); }
     return { name, url, iconId: ids.get(icon) };
   });
-  return { schema: 1, provider: value.provider, motion: value.motion, bookmarks, icons };
+  return { schema: 1, name: normalizeProfileName(value.name), provider: value.provider, motion: value.motion, bookmarks, icons };
 }
 function unpackProfile(value) {
   if (!value || value.schema !== 1 || !Array.isArray(value.bookmarks) || !Array.isArray(value.icons)) throw Error('Invalid profile data');
   const icons = value.icons.map(safeIcon);
   return normalizeSettings({
-    provider: value.provider, motion: value.motion,
+    name: value.name, provider: value.provider, motion: value.motion,
     bookmarks: value.bookmarks.map(item => {
       if (!item || typeof item !== 'object') throw Error('Invalid bookmark');
       return { name: item.name, url: item.url, icon: Number.isInteger(item.iconId) && item.iconId >= 0 ? icons[item.iconId] : null };
@@ -708,6 +735,8 @@ function markEncrypted() {
 }
 function hydrateProfile(value) {
   Object.assign(settings, value);
+  $('profile-name').value = settings.name;
+  updateGreeting();
   resetEditor();
   $('provider').value = settings.provider;
   syncQueryControls();
@@ -723,6 +752,9 @@ function syncProfileControls() {
   for (const node of favorites.querySelectorAll('input, button')) node.disabled = !editable;
   // A locked vault is not a locked search engine: temporary provider selection is safe.
   $('provider').disabled = profileMode === 'starting' || profileBusy;
+  $('profile-name-form').hidden = profileMode !== 'encrypted';
+  $('profile-name').disabled = profileMode !== 'encrypted' || !editable;
+  $('profile-name-save').disabled = profileMode !== 'encrypted' || !editable;
   $('profile-actions').hidden = locked;
   $('profile-recovery').hidden = !locked;
   $('profile-restore-key').disabled = !locked || profileBusy;
@@ -737,6 +769,16 @@ function syncProfileControls() {
     ? 'Add links or import an HTML bookmarks export. Icons already embedded in imports stay local. Remote favicon downloads are opt-in in encrypted mode: the download button sends missing website hostnames to Icon Horse.'
     : 'Add links or import an HTML bookmarks export. Missing favicons are fetched from Icon Horse on changes only, using website hostnames, and stored locally. Private-looking hostnames and IP addresses are skipped.';
 }
+$('profile-name-form').addEventListener('submit', event => {
+  event.preventDefault();
+  if (profileMode !== 'encrypted' || profileBusy || writeFailed) return;
+  const name = normalizeProfileName($('profile-name').value);
+  $('profile-name').value = name;
+  if (name === settings.name) return;
+  settings.name = name;
+  updateGreeting();
+  saveSettings();
+});
 function clearSecret() {
   $('profile-secret').value = '';
   $('profile-secret').type = 'password';
@@ -801,6 +843,8 @@ $('profile-create').addEventListener('click', async () => {
     const envelope = await encryptProfile(key, packProfile(settings));
     await commitProfile({ key, envelope, dirty: true, remote: null, exported: null }, null);
     profileMode = 'encrypted';
+    $('profile-name').value = settings.name;
+    updateGreeting();
     const link = new URL(location.href);
     link.hash = base64url(raw);
     $('profile-secret').value = link.href;
@@ -878,7 +922,7 @@ $('profile-lock').addEventListener('click', async () => {
     $('profile-restore-key').value = '';
     $('bookmark-message').textContent = '';
     $('icon-message').textContent = '';
-    profileMessage('Profile forgotten here. Restore it in Settings or start fresh. Search is still available.', true);
+    profileMessage('Profile forgotten here. Restore it in Settings or start fresh. Search is still available.');
     notifyOtherTabs();
   } catch { profileMessage('Could not forget the profile. Reload and check browser storage.', true); }
   finally { setProfileBusy(false); }
@@ -919,7 +963,7 @@ async function initializeProfile(providedKey = '') {
       let key;
       try { key = await importProfileKey(raw); } finally { raw.fill(0); }
       if ((existing || loadSettings().bookmarks.length) && !confirm('Provision this browser from the published profile? Its current local profile or favorites will be replaced.')) {
-        if (existing) { profileRecord = existing; hydrateProfile(await decryptProfile(existing.key, existing.envelope)); profileMode = 'encrypted'; }
+        if (existing) { const decoded = await decryptProfile(existing.key, existing.envelope); profileRecord = existing; profileMode = 'encrypted'; hydrateProfile(decoded); }
         else { profileMode = localMarker() ? 'locked' : 'local'; if (profileMode === 'local') hydrateProfile(loadSettings()); }
         profileMessage('Provisioning cancelled.');
         return;
@@ -940,7 +984,7 @@ async function initializeProfile(providedKey = '') {
       if (markEncrypted()) profileMessage(existing.dirty ? 'Encrypted local profile; unpublished changes.' : 'Encrypted local profile unlocked.');
     } else if (localMarker()) {
       profileMode = 'locked';
-      profileMessage('No saved key. Restore it in Settings or start fresh. Search is still available.', true);
+      profileMessage('No saved key. Restore it in Settings or start fresh. Search is still available.');
     } else {
       profileMode = 'local';
       hydrateProfile(loadSettings());

@@ -25,11 +25,15 @@ function harness() {
     "const profileActionAllowed=()=>true, isProfileOrigin=()=>true, confirm=()=>true, markEncrypted=()=>{marked=true;return true},clearSecret=()=>{},normalizeSettings=()=>({bookmarks:[]}),hydrateProfile=()=>{hydrated=true},profileMessage=()=>{},notifyOtherTabs=()=>{notified=true},renderBookmarks=()=>{};",
     "async function writeProfile(next,expected){if((vault?.revision||null)!==expected)throw Error('conflict');vault=next}",
     "function setProfileBusy(value){profileBusy=value;syncProfileControls()}",
+    "const settings={name:''}, updateGreeting=()=>{}, saveSettings=()=>{saves++}; let saves=0;",
+    section("function normalizeProfileName(", "function normalizeSettings("),
+    section("function periodAt(", "// Four clock-driven palettes"),
+    section("function greetingText(", "function updateGreeting("),
     section("function syncProfileControls()", "function clearSecret()"),
     section("function toggleSettings(open)", "$('settings-toggle').addEventListener"),
     section("$('profile-lock').addEventListener", "function maybeAutoSync()"),
     section("$('profile-start-fresh').addEventListener", "// Pasting a provisioning URL"),
-    "return {$,fields,favorites,toggleSettings,syncProfileControls,state:()=>({profileMode,profileBusy,vault,marked,hydrated,notified}),setVault:v=>{vault=v}};"
+    "return {$,fields,favorites,toggleSettings,syncProfileControls,state:()=>({profileMode,profileBusy,vault,marked,hydrated,notified}),setVault:v=>{vault=v},greetingText,settings,saves:()=>saves};"
   ].join('\n'))();
 }
 test('cog exposes expanded state and accessible open/close names', () => {
@@ -78,4 +82,35 @@ test('explicit fresh local mode works only when the vault is empty', async () =>
   assert.equal(ui.fields[0].disabled,false);
   assert.equal(ui.$('profile-create').disabled,false);
   assert.equal(ui.$('profile-recovery').hidden,true);
+});
+
+test('personalized greeting signals an unlocked encrypted profile only', () => {
+  const ui=harness();
+  assert.equal(ui.greetingText(8,'encrypted','  Sample User  '),'Good morning, Sample User');
+  assert.equal(ui.greetingText(14,'encrypted','Sample User'),'Good afternoon, Sample User');
+  assert.equal(ui.greetingText(20,'encrypted','Sample User'),'Good evening, Sample User');
+  assert.equal(ui.greetingText(20,'locked','Sample User'),'Good evening');
+  assert.equal(ui.greetingText(20,'local','Sample User'),'Good evening');
+  assert.equal(ui.greetingText(20,'starting','Sample User'),'Good evening');
+  assert.equal(ui.greetingText(20,'encrypted',''),'Good evening');
+});
+test('name setting is saved only while encrypted and can be cleared', async () => {
+  const ui=harness();
+  ui.syncProfileControls();
+  assert.equal(ui.$('profile-name-form').hidden,false);
+  const submit=()=>ui.$('profile-name-form').events.submit({preventDefault(){}});
+  ui.$('profile-name').value='  Sample User  ';
+  submit();
+  assert.equal(ui.settings.name,'Sample User');
+  assert.equal(ui.saves(),1);
+  ui.$('profile-name').value='';
+  submit();
+  assert.equal(ui.settings.name,'');
+  assert.equal(ui.saves(),2);
+  await ui.$('profile-lock').events.click();
+  assert.equal(ui.$('profile-name-form').hidden,true);
+  ui.$('profile-name').value='Not saved';
+  submit();
+  assert.equal(ui.settings.name,'');
+  assert.equal(ui.saves(),2);
 });
