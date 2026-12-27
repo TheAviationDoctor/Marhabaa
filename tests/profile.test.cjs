@@ -25,6 +25,7 @@ function api() {
   return context.api;
 }
 const fixture = {
+  name: 'Sample User',
   provider: 'claude', motion: false,
   bookmarks: [
     { name: 'Alpha Example', url: 'https://alpha.example/', icon: 'data:image/png;base64,iVBORw0KGgo=' },
@@ -40,6 +41,7 @@ test('AES-GCM roundtrip and deduplicated icons', async () => {
   assert.equal(packed.icons.length, 1);
   const envelope = await a.encryptProfile(key, packed);
   assert.ok(!JSON.stringify(envelope).includes('alpha.example'));
+  assert.ok(!JSON.stringify(envelope).includes('Sample User'));
   const restored = await a.decryptProfile(key, envelope);
   assert.deepEqual(JSON.parse(JSON.stringify(restored)), fixture);
   const next = await a.encryptProfile(key, packed);
@@ -72,4 +74,11 @@ test('rejects unsafe URLs and remote icons from authenticated data', () => {
   assert.equal(result.provider, 'duckduckgo');
   assert.equal(result.bookmarks.length, 1);
   assert.equal(result.bookmarks[0].icon, undefined);
+});
+
+test('older profile without a name remains compatible', () => {
+  const a = api();
+  const packed = a.packProfile(fixture);
+  delete packed.name;
+  assert.equal(a.unpackProfile(packed).name, '');
 });
