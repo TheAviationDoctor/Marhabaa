@@ -85,15 +85,21 @@
   <h1 id="greeting">Hello</h1>
   <form id="search-form" role="search">
     <select id="provider" aria-label="Search provider">
+      <optgroup label="Web search">
       <option value="duckduckgo">DuckDuckGo</option>
       <option value="google">Google</option>
       <option value="bing">Bing</option>
       <option value="brave">Brave</option>
       <option value="ecosia">Ecosia</option>
       <option value="startpage">Startpage</option>
+      </optgroup>
+      <optgroup label="AI assistants">
+        <option value="chatgpt">ChatGPT</option>
+        <option value="claude">Claude</option>
+      </optgroup>
     </select>
     <input id="query" type="search" aria-label="Search the web" placeholder="Search the web" autocomplete="off" required>
-    <button type="submit">Search</button>
+    <button id="query-submit" type="submit">Search</button>
   </form>
   <section aria-label="Favorite bookmarks">
     <ul id="bookmarks"></ul>
@@ -140,7 +146,10 @@ const providers = {
   bing: ['https://www.bing.com/search', 'q'],
   brave: ['https://search.brave.com/search', 'q'],
   ecosia: ['https://www.ecosia.org/search', 'q'],
-  startpage: ['https://www.startpage.com/sp/search', 'query']
+  startpage: ['https://www.startpage.com/sp/search', 'query'],
+  // Browser deep links, not API calls; destination sites control submission behavior.
+  chatgpt: ['https://chatgpt.com/', 'q'],
+  claude: ['https://claude.ai/new', 'q']
 };
 function safeUrl(value) {
   if (typeof value !== 'string') return null;
@@ -250,9 +259,18 @@ function searchUrl(provider, query) {
   url.searchParams.set(parameter, query);
   return url.href;
 }
+function syncQueryControls() {
+  const assistant = settings.provider === 'chatgpt' ? 'ChatGPT' : settings.provider === 'claude' ? 'Claude' : null;
+  const label = assistant ? 'Ask ' + assistant : 'Search the web';
+  $('query').placeholder = label;
+  $('query').setAttribute('aria-label', label);
+  $('query-submit').textContent = assistant ? 'Ask' : 'Search';
+}
 $('provider').value = settings.provider;
+syncQueryControls();
 $('provider').addEventListener('change', () => {
   settings.provider = $('provider').value;
+  syncQueryControls();
   saveSettings();
 });
 $('search-form').addEventListener('submit', event => {
