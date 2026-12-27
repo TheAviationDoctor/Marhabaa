@@ -4,14 +4,41 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%2326384a%27/%3E%3Cpath d=%27M14 46V18l18 19 18-19v28%27 fill=%27none%27 stroke=%27%23e4c9aa%27 stroke-width=%275%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
 <title>Marhabaa</title>
 <style>
   :root { color-scheme: dark; font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; color: #fff; background: #202d36; }
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
-  #wallpaper { position: fixed; inset: 0; z-index: -2; background: linear-gradient(145deg,#566f79,#233745 65%,#16242e); background-size: cover; background-position: center; }
-  #wallpaper[data-period="morning"] { background-color: #647d87; }
-  #wallpaper[data-period="evening"] { background-color: #182638; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; isolation: isolate; }
+  #wallpaper {
+    --base: #101a32; --glow-a: #34496d; --glow-b: #34305b; --glow-c: #1e5261;
+    position: fixed; inset: 0; z-index: -2; overflow: hidden;
+    background: var(--base); pointer-events: none;
+  }
+  .ambient-layer { position: absolute; inset: -24%; will-change: transform; }
+  .ambient-layer:first-child {
+    background: radial-gradient(ellipse at 28% 33%, var(--glow-a) 0%, transparent 57%),
+                radial-gradient(ellipse at 75% 72%, var(--glow-b) 0%, transparent 55%);
+    animation: ambient-drift-a 110s ease-in-out infinite alternate;
+  }
+  .ambient-layer:last-child {
+    background: radial-gradient(ellipse at 76% 24%, var(--glow-c) 0%, transparent 56%);
+    opacity: .78;
+    animation: ambient-drift-b 145s ease-in-out infinite alternate;
+  }
+  @keyframes ambient-drift-a {
+    from { transform: translate3d(-5%, 2%, 0) scale(1.04) rotate(-4deg); }
+    to { transform: translate3d(6%, -4%, 0) scale(1.13) rotate(5deg); }
+  }
+  @keyframes ambient-drift-b {
+    from { transform: translate3d(4%, -5%, 0) scale(1.08); }
+    to { transform: translate3d(-7%, 6%, 0) scale(1.17); }
+  }
+  #wallpaper[data-paused="true"] .ambient-layer { animation-play-state: paused; }
+  @media (prefers-reduced-motion: reduce) {
+    .ambient-layer { animation: none !important; will-change: auto; }
+  }
   body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(180deg,rgba(0,0,0,.26),rgba(0,0,0,.53)); pointer-events: none; }
   main { width: min(100% - 2rem, 720px); margin: auto; padding: 4rem 0 2rem; text-align: center; }
   h1 { font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 400; letter-spacing: -.04em; margin: 0 0 .6rem; text-shadow: 0 2px 12px #0007; }
@@ -23,9 +50,6 @@
   button, input, select { border: 1px solid #ffffff40; border-radius: .6rem; background: #16222b; padding: .65rem .8rem; }
   button:hover { background: #334653; }
   :focus-visible { outline: 2px solid #c4e8ff; outline-offset: 3px; }
-  #weather { display: flex; justify-content: center; align-items: center; gap: .65rem; flex-wrap: wrap; min-height: 2.1rem; }
-  #weather-text { text-shadow: 0 1px 6px #000; }
-  #weather-credit { font-size: .72rem; }
   #search-form { display: flex; gap: .5rem; padding: .5rem; margin: 2rem auto; border-radius: 1rem; background: #14212bd9; border: 1px solid #ffffff35; }
   #query { flex: 1; background: transparent; border-color: transparent; }
   #query::placeholder { color: #d0d8dd; }
@@ -36,8 +60,7 @@
   .icon { position: relative; width: 60px; height: 60px; display: grid; place-items: center; border-radius: 1rem; background: #eef2f4; color: #344550; font-size: 1.65rem; font-weight: 600; box-shadow: 0 3px 12px #0003; overflow: hidden; }
   .icon img { position: absolute; inset: 8px; width: 44px; height: 44px; object-fit: contain; background: #eef2f4; }
   .bookmark-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85rem; text-shadow: 0 1px 6px #000; }
-  footer { padding: 1rem; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: .8rem; }
-  footer a { font-size: .75rem; text-shadow: 0 1px 5px #000; }
+  footer { padding: 1rem; display: flex; justify-content: flex-end; align-items: flex-end; flex-wrap: wrap; gap: .8rem; }
   #settings { width: min(100% - 2rem, 720px); margin: 1rem auto; padding: 1.25rem; border: 1px solid #ffffff35; border-radius: 1rem; background: #16222bf5; }
   #settings section + section { margin-top: 1.5rem; border-top: 1px solid #ffffff30; padding-top: 1.25rem; }
   #settings label { display: block; margin: .5rem 0; }
@@ -57,14 +80,9 @@
 </style>
 </head>
 <body>
-<div id="wallpaper" aria-hidden="true"></div>
+<div id="wallpaper" aria-hidden="true"><div class="ambient-layer"></div><div class="ambient-layer"></div></div>
 <main>
   <h1 id="greeting">Hello</h1>
-  <div id="weather">
-    <span id="weather-text" role="status"></span>
-    <button id="weather-enable" type="button">Enable local weather</button>
-    <span id="weather-credit" hidden><a href="https://open-meteo.com/">Open-Meteo</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span>
-  </div>
   <form id="search-form" role="search">
     <select id="provider" aria-label="Search provider">
       <option value="duckduckgo">DuckDuckGo</option>
@@ -85,21 +103,14 @@
 <aside id="settings" aria-label="Settings" hidden>
   <h2>Settings</h2>
   <p id="storage-warning" class="hint" role="status" hidden>Browser storage is unavailable. Changes may be lost when you close this page.</p>
-  <section aria-label="Weather settings">
-    <h2>Weather</h2>
-    <p class="hint">Your browser asks for permission to locate you. Approximate coordinates (rounded to two decimal places) are sent to Open-Meteo. No IP-location service is used.</p>
-    <label><input id="weather-opt-in" type="checkbox"> Enable weather using browser location</label>
-    <div class="actions"><button id="weather-refresh" type="button">Refresh weather</button><button id="weather-disable" type="button">Disable weather</button></div>
-    <form id="manual-weather">
-      <p class="hint">If browser location is unavailable, enter coordinates instead. These are stored in this browser.</p>
-      <label>Latitude <input id="latitude" type="number" min="-90" max="90" step="any" required placeholder="e.g. 1.35"></label>
-      <label>Longitude <input id="longitude" type="number" min="-180" max="180" step="any" required placeholder="e.g. 103.82"></label>
-      <button type="submit">Use these coordinates</button>
-    </form>
+  <section aria-label="Appearance">
+    <h2>Appearance</h2>
+    <label><input id="motion-enabled" type="checkbox"> Animate background</label>
+    <p class="hint">Colors follow the local system clock. Motion pauses in hidden tabs and respects the system reduced-motion preference.</p>
   </section>
   <section aria-label="Manage favorites">
     <h2>Favorites</h2>
-    <p class="hint">Add individual links or import an HTML bookmarks export from your browser. Folder structure is flattened. Only HTTP and HTTPS links are accepted. Icons are requested directly from each linked website.</p>
+    <p class="hint">Add individual links or import an HTML bookmarks export from your browser. Folder structure is flattened. Only HTTP and HTTPS links are accepted. Embedded PNG favicons from bookmark exports are kept locally; otherwise, a letter icon is generated. No icons are downloaded.</p>
     <form id="bookmark-form">
       <label>Name <input id="bookmark-name" maxlength="120" required></label>
       <label>URL <input id="bookmark-url" type="url" placeholder="https://example.com" required></label>
@@ -116,10 +127,9 @@
   <div class="actions"><button id="settings-close" type="button">Close settings</button></div>
 </aside>
 <footer>
-  <a id="photo-credit" href="https://unsplash.com/" target="_blank" rel="noopener noreferrer" hidden>Photo from Unsplash</a>
   <button id="settings-toggle" type="button" aria-controls="settings" aria-expanded="false">Settings</button>
 </footer>
-<noscript>This homepage requires JavaScript for search, weather, and favorites.</noscript>
+<noscript>This homepage requires JavaScript for search and favorites.</noscript>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -132,11 +142,6 @@ const providers = {
   ecosia: ['https://www.ecosia.org/search', 'q'],
   startpage: ['https://www.startpage.com/sp/search', 'query']
 };
-const photos = {
-  morning: ['1470252649378-9c29740c9fa8', '1470071459604-3b5ec3a7fe05'],
-  afternoon: ['1501785888041-af3ef285b470', '1470770841072-f978cf4d019e'],
-  evening: ['1519681393784-d120267933ba', '1475274047050-1d0c0975c63e']
-};
 function safeUrl(value) {
   if (typeof value !== 'string') return null;
   try {
@@ -144,19 +149,26 @@ function safeUrl(value) {
     return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? url.href : null;
   } catch { return null; }
 }
+// Accept only bounded, inline PNG data. Never request a remote favicon.
+function safeIcon(value) {
+  return typeof value === 'string' && value.length <= 32768 &&
+    /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/i.test(value) ? value : null;
+}
 function cleanBookmarks(values) {
   const items = new Map();
   for (const item of Array.isArray(values) ? values : []) {
     const url = safeUrl(item?.url);
-    if (!url || items.has(url)) continue;
+    if (!url) continue;
+    const icon = safeIcon(item?.icon);
+    if (items.has(url)) {
+      const existing = items.get(url);
+      if (!existing.icon && icon) existing.icon = icon;
+      continue;
+    }
     const name = (typeof item.name === 'string' ? item.name.trim() : '').slice(0,120) || new URL(url).hostname;
-    items.set(url, { name, url });
+    items.set(url, icon ? { name, url, icon } : { name, url });
   }
   return [...items.values()].sort((a,b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.url.localeCompare(b.url));
-}
-function validCoordinates(value) {
-  return value && Number.isFinite(value.lat) && Number.isFinite(value.lon) &&
-    Math.abs(value.lat) <= 90 && Math.abs(value.lon) <= 180;
 }
 function loadSettings() {
   let data = {};
@@ -168,56 +180,69 @@ function loadSettings() {
   } catch { $('storage-warning').hidden = false; }
   return {
     provider: Object.hasOwn(providers, data.provider) ? data.provider : 'duckduckgo',
-    weather: data.weather === true,
-    coordinates: validCoordinates(data.coordinates) ? data.coordinates : null,
+    motion: data.motion !== false,
     bookmarks: cleanBookmarks(data.bookmarks)
   };
 }
 const settings = loadSettings();
+// Re-save the supported schema to drop obsolete location preferences.
 function saveSettings() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); }
   catch { $('storage-warning').hidden = false; }
 }
+saveSettings();
 function periodAt(hour) {
   return hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 18 ? 'afternoon' : 'evening';
 }
-function dayIndex(date) {
-  return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+// Four clock-driven palettes; interpolate continuously across local midnight.
+const palettes = {
+  night: ['101a32', '34496d', '34305b', '1e5261'],
+  dawn:  ['3d3a53', 'c38b80', '80658d', '7a879d'],
+  day:   ['254a59', '6e9caa', '4c8b86', 'a4b8ae'],
+  dusk:  ['3a304c', 'b17b66', '805175', '5c6495']
+};
+const paletteStops = [
+  [0, 'night'], [4.5, 'night'], [6, 'dawn'], [9, 'day'],
+  [16, 'day'], [18.5, 'dusk'], [21, 'night'], [24, 'night']
+];
+function mixHex(a, b, t) {
+  const rgb = [0, 2, 4].map(i => Math.round(
+    parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t
+  ));
+  return 'rgb(' + rgb.join(', ') + ')';
 }
-function photoFor(date) {
-  const pool = photos[periodAt(date.getHours())];
-  return pool[((dayIndex(date) % pool.length) + pool.length) % pool.length];
+function paletteAt(hour) {
+  const right = paletteStops.findIndex(([time]) => time > hour);
+  if (right < 1) return palettes.night.map(color => '#' + color);
+  const [start, from] = paletteStops[right - 1];
+  const [end, to] = paletteStops[right];
+  const linear = (hour - start) / (end - start);
+  const eased = linear * linear * (3 - 2 * linear);
+  return palettes[from].map((color, i) => mixHex(color, palettes[to][i], eased));
 }
-let wallpaperKey = '';
-function updateGreeting(now = new Date()) {
-  const period = periodAt(now.getHours());
-  $('greeting').textContent = 'Good ' + period;
-  const photo = photoFor(now);
-  if (wallpaperKey === photo) return;
-  wallpaperKey = photo;
+function updateAmbient(now = new Date()) {
+  $('greeting').textContent = 'Good ' + periodAt(now.getHours());
+  const hour = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
   const wall = $('wallpaper');
-  wall.dataset.period = period;
-  wall.style.backgroundImage = {
-    morning: 'linear-gradient(145deg,#758f9a,#354b57)',
-    afternoon: 'linear-gradient(145deg,#566f79,#233745)',
-    evening: 'linear-gradient(145deg,#394760,#142237)'
-  }[period];
-  $('photo-credit').hidden = true;
-  const imageUrl = 'https://images.unsplash.com/photo-' + photo + '?auto=format&fit=crop&w=1920&q=75';
-  const image = new Image();
-  image.referrerPolicy = 'no-referrer';
-  image.onload = () => {
-    if (wallpaperKey !== photo) return;
-    wall.style.backgroundImage = 'url("' + imageUrl + '")';
-    $('photo-credit').href = imageUrl;
-    $('photo-credit').hidden = false;
-  };
-  image.onerror = () => { if (wallpaperKey === photo) wallpaperKey = ''; };
-  image.src = imageUrl;
+  const colors = paletteAt(hour);
+  ['--base', '--glow-a', '--glow-b', '--glow-c'].forEach((key, i) => wall.style.setProperty(key, colors[i]));
 }
-updateGreeting();
-setInterval(() => updateGreeting(), 60000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) updateGreeting(); });
+function syncMotion() {
+  $('wallpaper').dataset.paused = String(!settings.motion || document.hidden);
+}
+$('motion-enabled').checked = settings.motion;
+$('motion-enabled').addEventListener('change', () => {
+  settings.motion = $('motion-enabled').checked;
+  saveSettings();
+  syncMotion();
+});
+updateAmbient();
+syncMotion();
+setInterval(() => { if (!document.hidden) updateAmbient(); }, 60000);
+document.addEventListener('visibilitychange', () => {
+  syncMotion();
+  if (!document.hidden) updateAmbient();
+});
 
 function searchUrl(provider, query) {
   const [base, parameter] = Object.hasOwn(providers, provider) ? providers[provider] : providers.duckduckgo;
@@ -235,95 +260,6 @@ $('search-form').addEventListener('submit', event => {
   const query = $('query').value.trim();
   if (query) location.assign(searchUrl(settings.provider, query));
 });
-
-function describeWeather(code, isDay) {
-  if (code === 0) return isDay === 0 ? 'Clear night' : 'Clear sky';
-  if (code === 1) return 'Mostly clear';
-  if (code === 2) return 'Partly cloudy';
-  if (code === 3) return 'Overcast';
-  if ([45,48].includes(code)) return 'Fog';
-  if ([51,53,55,56,57].includes(code)) return 'Drizzle';
-  if ([61,63,65,66,67].includes(code)) return 'Rain';
-  if ([71,73,75,77,85,86].includes(code)) return 'Snow';
-  if ([80,81,82].includes(code)) return 'Rain showers';
-  if ([95,96,99].includes(code)) return 'Thunderstorms';
-  return 'Current temperature';
-}
-let weatherRequest = 0;
-let weatherController;
-function setWeatherText(message, hasData = false) {
-  $('weather-text').textContent = message;
-  $('weather-credit').hidden = !hasData;
-}
-async function fetchWeather(coords, request) {
-  if (request !== weatherRequest) return;
-  const controller = new AbortController();
-  weatherController = controller;
-  const timeout = setTimeout(() => controller.abort(), 10000);
-  try {
-    const url = new URL('https://api.open-meteo.com/v1/forecast');
-    url.search = new URLSearchParams({
-      latitude: coords.lat.toFixed(2), longitude: coords.lon.toFixed(2),
-      current: 'temperature_2m,weather_code,is_day', temperature_unit: 'celsius'
-    });
-    const response = await fetch(url, { signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
-    if (!response.ok) throw new Error('Weather service unavailable');
-    const { current } = await response.json();
-    if (!Number.isFinite(current?.temperature_2m)) throw new Error('Invalid weather data');
-    if (request === weatherRequest) {
-      setWeatherText(Math.round(current.temperature_2m) + ' °C · ' + describeWeather(current.weather_code, current.is_day), true);
-    }
-  } catch {
-    if (request === weatherRequest) setWeatherText('Weather unavailable — try refreshing in Settings.');
-  } finally { clearTimeout(timeout); }
-}
-function syncWeatherControls() {
-  $('weather-opt-in').checked = settings.weather && !settings.coordinates;
-  $('weather-enable').hidden = settings.weather;
-  if (settings.coordinates) {
-    $('latitude').value = settings.coordinates.lat;
-    $('longitude').value = settings.coordinates.lon;
-  }
-}
-function refreshWeather() {
-  const request = ++weatherRequest;
-  weatherController?.abort();
-  syncWeatherControls();
-  if (!settings.weather) { setWeatherText(''); return; }
-  setWeatherText('Loading local weather…');
-  if (settings.coordinates) { fetchWeather(settings.coordinates, request); return; }
-  if (!navigator.geolocation) { setWeatherText('Location unavailable — enter coordinates in Settings.'); return; }
-  try {
-    navigator.geolocation.getCurrentPosition(position => {
-      fetchWeather({ lat: position.coords.latitude, lon: position.coords.longitude }, request);
-    }, () => {
-      if (request === weatherRequest) setWeatherText('Location unavailable — enter coordinates in Settings.');
-    }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
-  } catch { setWeatherText('Location unavailable — enter coordinates in Settings.'); }
-}
-function enableLocation(enabled) {
-  settings.weather = enabled;
-  settings.coordinates = null;
-  $('latitude').value = '';
-  $('longitude').value = '';
-  saveSettings();
-  refreshWeather();
-}
-$('weather-enable').addEventListener('click', () => enableLocation(true));
-$('weather-opt-in').addEventListener('change', () => enableLocation($('weather-opt-in').checked));
-$('weather-refresh').addEventListener('click', refreshWeather);
-$('weather-disable').addEventListener('click', () => enableLocation(false));
-$('manual-weather').addEventListener('submit', event => {
-  event.preventDefault();
-  const coords = { lat: $('latitude').valueAsNumber, lon: $('longitude').valueAsNumber };
-  if (!validCoordinates(coords)) return;
-  settings.coordinates = { lat: Number(coords.lat.toFixed(2)), lon: Number(coords.lon.toFixed(2)) };
-  settings.weather = true;
-  saveSettings();
-  refreshWeather();
-});
-refreshWeather();
-setInterval(() => { if (!document.hidden && settings.weather) refreshWeather(); }, 30 * 60000);
 
 let editingUrl = null;
 function resetEditor() {
@@ -353,15 +289,15 @@ function renderBookmarks() {
     icon.className = 'icon';
     icon.setAttribute('aria-hidden', 'true');
     icon.textContent = Array.from(item.name)[0].toLocaleUpperCase();
-    const img = document.createElement('img');
-    img.alt = '';
-    img.loading = 'lazy';
-    img.referrerPolicy = 'no-referrer';
-    img.hidden = true;
-    img.addEventListener('load', () => { img.hidden = false; });
-    img.addEventListener('error', () => img.remove());
-    img.src = new URL('/favicon.ico', item.url).href;
-    icon.append(img);
+    if (item.icon) {
+      const img = document.createElement('img');
+      img.alt = '';
+      img.hidden = true;
+      img.addEventListener('load', () => { img.hidden = false; });
+      img.addEventListener('error', () => img.remove());
+      img.src = item.icon;
+      icon.append(img);
+    }
     const name = document.createElement('span');
     name.className = 'bookmark-name';
     name.textContent = item.name;
@@ -403,7 +339,9 @@ $('bookmark-form').addEventListener('submit', event => {
   if (settings.bookmarks.some(item => item.url === url && item.url !== editingUrl)) {
     $('bookmark-message').textContent = 'That URL is already a favorite.'; return;
   }
-  changeBookmarks([...settings.bookmarks.filter(item => item.url !== editingUrl), { name, url }], editingUrl ? 'Favorite updated.' : 'Favorite added.');
+  const existing = settings.bookmarks.find(item => item.url === editingUrl);
+  const updated = existing?.icon && existing.url === url ? { name, url, icon: existing.icon } : { name, url };
+  changeBookmarks([...settings.bookmarks.filter(item => item.url !== editingUrl), updated], editingUrl ? 'Favorite updated.' : 'Favorite added.');
   resetEditor();
 });
 $('bookmark-cancel').addEventListener('click', resetEditor);
@@ -415,7 +353,7 @@ $('bookmark-import').addEventListener('change', async event => {
     // Template content is inert; imported markup is never inserted into the page.
     const template = document.createElement('template');
     template.innerHTML = await file.text();
-    const items = Array.from(template.content.querySelectorAll('a[href]'), a => ({ name: a.textContent, url: a.getAttribute('href') }));
+    const items = Array.from(template.content.querySelectorAll('a[href]'), a => ({ name: a.textContent, url: a.getAttribute('href'), icon: a.getAttribute('icon') }));
     const before = settings.bookmarks.length;
     const merged = cleanBookmarks([...settings.bookmarks, ...items]);
     changeBookmarks(merged, 'Imported ' + (merged.length - before) + ' new favorites.');
@@ -427,7 +365,10 @@ function escapeHtml(value) {
 }
 $('bookmark-export').addEventListener('click', () => {
   const lines = ['<!DOCTYPE NETSCAPE-Bookmark-file-1>', '<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">', '<TITLE>Marhabaa Favorites</TITLE>', '<H1>Marhabaa Favorites</H1>', '<DL><p>'];
-  for (const { name, url } of settings.bookmarks) lines.push('<DT><A HREF="' + escapeHtml(url) + '">' + escapeHtml(name) + '</A>');
+  for (const { name, url, icon } of settings.bookmarks) {
+    const iconAttribute = icon ? ' ICON="' + escapeHtml(icon) + '"' : '';
+    lines.push('<DT><A HREF="' + escapeHtml(url) + '"' + iconAttribute + '>' + escapeHtml(name) + '</A>');
+  }
   lines.push('</DL><p>');
   const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/html;charset=utf-8' }));
   const link = document.createElement('a');
