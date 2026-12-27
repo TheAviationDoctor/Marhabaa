@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://icon.horse; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self' https://icon.horse; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%2326384a%27/%3E%3Cpath d=%27M14 46V18l18 19 18-19v28%27 fill=%27none%27 stroke=%27%23e4c9aa%27 stroke-width=%275%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
 <title>Marhabaa</title>
 <style>
@@ -114,9 +114,27 @@
     <label><input id="motion-enabled" type="checkbox"> Animate background</label>
     <p class="hint">Colors follow the local system clock. Motion pauses in hidden tabs and respects the system reduced-motion preference.</p>
   </section>
+  <section aria-label="Personal profile">
+    <h2>Personal profile</h2>
+    <p id="profile-status" class="hint" role="status">Checking local profile…</p>
+    <p class="hint">An encrypted profile contains bookmarks, favicons, and preferences. Publish only the encrypted file. Keep the provisioning link in a password manager; it is the key and cannot be recovered here after setup.</p>
+    <div class="actions">
+      <button id="profile-create" type="button" disabled>Create encrypted profile</button>
+      <button id="profile-export" type="button" disabled>Export encrypted profile</button>
+      <button id="profile-sync" type="button" disabled>Check published profile</button>
+      <button id="profile-replace" type="button" disabled>Replace with published profile</button>
+      <button id="profile-lock" type="button" disabled>Forget profile on this browser</button>
+    </div>
+    <div id="profile-secret-box" hidden>
+      <label>One-time provisioning link (save securely; never commit)
+        <input id="profile-secret" type="password" readonly autocomplete="off" spellcheck="false">
+      </label>
+      <div class="actions"><button id="profile-reveal" type="button">Show link</button><button id="profile-hide" type="button">Clear link from page</button></div>
+    </div>
+  </section>
   <section aria-label="Manage favorites">
     <h2>Favorites</h2>
-    <p class="hint">Add individual links or import an HTML bookmarks export from your browser. Folder structure is flattened. Only HTTP and HTTPS links are accepted. Embedded PNG favicons are kept locally. When adding or importing favorites, missing icons are downloaded from Icon Horse using only the website hostname, then saved locally. The service receives the hostname and normal connection metadata. Private-looking hostnames and IP addresses are skipped. If unavailable, a letter icon is displayed.</p>
+    <p class="hint" id="favorite-hint">Add individual links or import an HTML bookmarks export from your browser. Folder structure is flattened. Only HTTP and HTTPS links are accepted. Embedded PNG favicons are kept locally. When adding or importing favorites, missing icons are downloaded from Icon Horse using only the website hostname, then saved locally. The service receives the hostname and normal connection metadata. Private-looking hostnames and IP addresses are skipped. If unavailable, a letter icon is displayed.</p>
     <form id="bookmark-form">
       <label>Name <input id="bookmark-name" maxlength="120" required></label>
       <label>URL <input id="bookmark-url" type="url" placeholder="https://example.com" required></label>
@@ -135,6 +153,7 @@
   <div class="actions"><button id="settings-close" type="button">Close settings</button></div>
 </aside>
 <footer>
+  <span id="profile-alert" class="hint" role="status" hidden></span>
   <button id="settings-toggle" type="button" aria-controls="settings" aria-expanded="false">Settings</button>
 </footer>
 <noscript>This homepage requires JavaScript for search and favorites.</noscript>
@@ -142,6 +161,9 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const STORAGE_KEY = 'marhabaa.settings.v1';
+const PROFILE_MARKER = 'marhabaa.profile.enabled';
+const PROFILE_SIGNAL = 'marhabaa.profile.signal';
+const SYNC_CLOCK = 'marhabaa.profile.lastCheck';
 const providers = {
   duckduckgo: ['https://duckduckgo.com/', 'q'],
   google: ['https://www.google.com/search', 'q'],
@@ -181,27 +203,66 @@ function cleanBookmarks(values) {
   }
   return [...items.values()].sort((a,b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.url.localeCompare(b.url));
 }
-function loadSettings() {
-  let data = {};
-  try {
-    data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {};
-    // Probe writes as well as reads: some privacy modes reject only writes.
-    localStorage.setItem(STORAGE_KEY + '.probe', '1');
-    localStorage.removeItem(STORAGE_KEY + '.probe');
-  } catch { $('storage-warning').hidden = false; }
+function normalizeSettings(data) {
+  data = data && typeof data === 'object' ? data : {};
   return {
     provider: Object.hasOwn(providers, data.provider) ? data.provider : 'duckduckgo',
     motion: data.motion !== false,
     bookmarks: cleanBookmarks(data.bookmarks)
   };
 }
-const settings = loadSettings();
-// Re-save the supported schema to drop obsolete location preferences.
-function saveSettings() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); }
-  catch { $('storage-warning').hidden = false; }
+function loadSettings() {
+  try { return normalizeSettings(JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')); }
+  catch { $('storage-warning').hidden = false; return normalizeSettings({}); }
 }
-saveSettings();
+// Render the shell immediately. Personal data is hydrated only after checking the vault.
+const settings = normalizeSettings({});
+let profileMode = 'starting';
+let profileBusy = false;
+let profileRecord = null;
+let profileDB = null;
+let saveChain = Promise.resolve();
+let pendingSaves = 0;
+let writeFailed = false;
+let changeCounter = 0;
+let importBusy = false;
+function localMarker() {
+  try { return localStorage.getItem(PROFILE_MARKER) === '1'; }
+  catch { return false; }
+}
+function profileMessage(message, alert = false) {
+  $('profile-status').textContent = message;
+  $('profile-alert').textContent = alert ? message : '';
+  $('profile-alert').hidden = !alert;
+}
+function saveSettings() {
+  changeCounter++;
+  if (profileMode === 'local' && !localMarker()) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); }
+    catch { $('storage-warning').hidden = false; }
+    return;
+  }
+  if (profileMode !== 'encrypted' || !profileRecord || writeFailed) {
+    profileMessage('Changes could not be saved. Reload or export a recovery copy.', true);
+    return;
+  }
+  // Snapshot at mutation time; serialize asynchronous writes, never persist plaintext.
+  const snapshot = packProfile(settings);
+  pendingSaves++;
+  saveChain = saveChain.then(async () => {
+    if (writeFailed) return;
+    const current = profileRecord;
+    const envelope = await encryptProfile(current.key, snapshot);
+    await commitProfile({ ...current, envelope, dirty: true, exported: null }, current.revision);
+  }).catch(() => {
+    writeFailed = true;
+    profileMessage('Encrypted save failed or another tab changed the profile. Export a recovery copy before reloading.', true);
+    syncProfileControls();
+  }).finally(() => { pendingSaves--; });
+}
+window.addEventListener('beforeunload', event => {
+  if (pendingSaves || writeFailed) { event.preventDefault(); event.returnValue = ''; }
+});
 function periodAt(hour) {
   return hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 18 ? 'afternoon' : 'evening';
 }
@@ -335,13 +396,17 @@ function showBookmarkIcon(node, item) {
   if (!item.icon) return;
   const img = document.createElement('img');
   img.alt = '';
+  img.decoding = 'async';
+  img.loading = 'lazy';
   img.hidden = true;
   img.addEventListener('load', () => { img.hidden = false; });
   img.addEventListener('error', () => img.remove());
   img.src = item.icon;
   node.append(img);
 }
-function enqueueMissingIcons(items) {
+function enqueueMissingIcons(items, explicit = false) {
+  if (profileMode !== 'local' && profileMode !== 'encrypted') return;
+  if (profileMode === 'encrypted' && !explicit) return;
   reuseIcons(settings.bookmarks);
   saveSettings();
   for (const item of settings.bookmarks) {
@@ -392,7 +457,10 @@ async function processIconQueue() {
       ' unavailable. Missing icons can be retried manually.';
   }
 }
-$('download-icons').addEventListener('click', () => enqueueMissingIcons(settings.bookmarks));
+$('download-icons').addEventListener('click', () => {
+  if (profileMode === 'encrypted' && !confirm('Download missing icons? Icon Horse will receive the hostnames of these bookmarks, including potentially sensitive sites.')) return;
+  enqueueMissingIcons(settings.bookmarks, true);
+});
 
 let editingUrl = null;
 function resetEditor() {
@@ -430,6 +498,7 @@ function renderBookmarks() {
     link.append(icon, name);
     li.append(link);
     grid.append(li);
+    if ($('settings').hidden) continue;
     const entry = document.createElement('li');
     const label = document.createElement('span');
     label.textContent = item.name;
@@ -475,6 +544,7 @@ $('bookmark-cancel').addEventListener('click', resetEditor);
 $('bookmark-import').addEventListener('change', async event => {
   const file = event.target.files[0];
   if (!file) return;
+  importBusy = true;
   try {
     if (file.size > 5 * 1024 * 1024) throw new Error('Choose a bookmark export smaller than 5 MB.');
     // Template content is inert; imported markup is never inserted into the page.
@@ -486,12 +556,13 @@ $('bookmark-import').addEventListener('change', async event => {
     changeBookmarks(merged, 'Imported ' + (merged.length - before) + ' new favorites.');
     enqueueMissingIcons(items.map(item => ({ url: safeUrl(item.url) })).filter(item => item.url));
   } catch (error) { $('bookmark-message').textContent = error.message || 'Unable to import bookmarks.'; }
-  finally { event.target.value = ''; }
+  finally { importBusy = false; event.target.value = ''; }
 });
 function escapeHtml(value) {
   return value.replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
 }
 $('bookmark-export').addEventListener('click', () => {
+  if (profileMode === 'encrypted' && !confirm('Export UNENCRYPTED bookmarks and icons? Never publish this file.')) return;
   const lines = ['<!DOCTYPE NETSCAPE-Bookmark-file-1>', '<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">', '<TITLE>Marhabaa Favorites</TITLE>', '<H1>Marhabaa Favorites</H1>', '<DL><p>'];
   for (const { name, url, icon } of settings.bookmarks) {
     const iconAttribute = icon ? ' ICON="' + escapeHtml(icon) + '"' : '';
@@ -507,16 +578,383 @@ $('bookmark-export').addEventListener('click', () => {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
-renderBookmarks();
 function toggleSettings(open) {
   $('settings').hidden = !open;
   $('settings-toggle').setAttribute('aria-expanded', String(open));
-  if (open) $('settings').scrollIntoView({ block: 'nearest' });
+  if (open) {
+    renderBookmarks();
+    $('settings').scrollIntoView({ block: 'nearest' });
+  }
   else $('settings-toggle').focus();
 }
 $('settings-toggle').addEventListener('click', () => toggleSettings($('settings').hidden));
 $('settings-close').addEventListener('click', () => toggleSettings(false));
 $('add-first').addEventListener('click', () => { toggleSettings(true); $('bookmark-name').focus(); });
+
+
+// Encrypted profiles: one authenticated, versioned envelope; no secret in the URL path.
+const MAX_PROFILE_BYTES = 16 * 1024 * 1024;
+const PROFILE_AAD = new TextEncoder().encode('marhabaa.profile.v1');
+const PROFILE_URL = new URL('profiles/personal.enc', location.href);
+PROFILE_URL.hash = '';
+const encoder = new TextEncoder();
+const decoder = new TextDecoder('utf-8', { fatal: true });
+function base64url(bytes) {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function unbase64url(value, max) {
+  if (typeof value !== 'string' || !/^[A-Za-z0-9_-]+$/.test(value) || value.length > Math.ceil(max * 4 / 3)) throw Error('Invalid encoded data');
+  const bytes = Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  if (bytes.length > max || base64url(bytes) !== value) throw Error('Invalid encoded data');
+  return bytes;
+}
+function parseEnvelope(value) {
+  if (typeof value !== 'string' || value.length > Math.ceil(MAX_PROFILE_BYTES * 4 / 3) + 1024) throw Error('Profile too large');
+  const e = JSON.parse(value);
+  if (!e || e.version !== 1 || e.algorithm !== 'AES-256-GCM') throw Error('Unsupported profile');
+  const iv = unbase64url(e.iv, 12);
+  const ciphertext = unbase64url(e.ciphertext, MAX_PROFILE_BYTES + 16);
+  if (iv.length !== 12 || ciphertext.length < 16) throw Error('Invalid encrypted profile');
+  return { envelope: { version: 1, algorithm: 'AES-256-GCM', iv: e.iv, ciphertext: e.ciphertext }, iv, ciphertext };
+}
+// Deduplicate identical icons, without leaking a hostname index outside ciphertext.
+function packProfile(value) {
+  const icons = [];
+  const ids = new Map();
+  const bookmarks = value.bookmarks.map(({ name, url, icon }) => {
+    if (!icon) return { name, url };
+    if (!ids.has(icon)) { ids.set(icon, icons.length); icons.push(icon); }
+    return { name, url, iconId: ids.get(icon) };
+  });
+  return { schema: 1, provider: value.provider, motion: value.motion, bookmarks, icons };
+}
+function unpackProfile(value) {
+  if (!value || value.schema !== 1 || !Array.isArray(value.bookmarks) || !Array.isArray(value.icons)) throw Error('Invalid profile data');
+  const icons = value.icons.map(safeIcon);
+  return normalizeSettings({
+    provider: value.provider, motion: value.motion,
+    bookmarks: value.bookmarks.map(item => {
+      if (!item || typeof item !== 'object') throw Error('Invalid bookmark');
+      return { name: item.name, url: item.url, icon: Number.isInteger(item.iconId) && item.iconId >= 0 ? icons[item.iconId] : null };
+    })
+  });
+}
+async function encryptProfile(key, snapshot) {
+  const bytes = encoder.encode(JSON.stringify(snapshot));
+  if (bytes.length > MAX_PROFILE_BYTES) throw Error('Profile too large');
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: PROFILE_AAD, tagLength: 128 }, key, bytes));
+  return { version: 1, algorithm: 'AES-256-GCM', iv: base64url(iv), ciphertext: base64url(ciphertext) };
+}
+async function decryptProfile(key, envelope) {
+  const parsed = parseEnvelope(JSON.stringify(envelope));
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: parsed.iv, additionalData: PROFILE_AAD, tagLength: 128 }, key, parsed.ciphertext);
+  return unpackProfile(JSON.parse(decoder.decode(plain)));
+}
+async function fingerprint(envelope) {
+  return base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(JSON.stringify(envelope)))));
+}
+async function importProfileKey(raw) {
+  if (raw.length !== 32) throw Error('Invalid key length');
+  return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+}
+function openProfileDB() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('marhabaa.vault.v1', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('vault');
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(Error('Vault blocked by another tab'));
+    request.onsuccess = () => { request.result.onversionchange = () => request.result.close(); resolve(request.result); };
+  });
+}
+function readProfile() {
+  return new Promise((resolve, reject) => {
+    const request = profileDB.transaction('vault').objectStore('vault').get('personal');
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error);
+  });
+}
+// Compare-and-swap avoids silently overwriting another tab's changes.
+function writeProfile(next, expected) {
+  return new Promise((resolve, reject) => {
+    const tx = profileDB.transaction('vault', 'readwrite');
+    const store = tx.objectStore('vault');
+    const request = store.get('personal');
+    let conflict = false;
+    request.onsuccess = () => {
+      if ((request.result?.revision || null) !== expected) { conflict = true; tx.abort(); return; }
+      if (next) store.put(next, 'personal');
+      else store.delete('personal');
+    };
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(Error(conflict ? 'Another tab updated the profile' : 'Vault write failed'));
+    tx.onerror = () => reject(tx.error || Error('Vault write failed'));
+  });
+}
+async function commitProfile(next, expected) {
+  next = { ...next, revision: base64url(crypto.getRandomValues(new Uint8Array(16))) };
+  await writeProfile(next, expected);
+  profileRecord = next;
+}
+function notifyOtherTabs() {
+  try { localStorage.setItem(PROFILE_SIGNAL, base64url(crypto.getRandomValues(new Uint8Array(16)))); }
+  catch { /* storage may be blocked */ }
+}
+window.addEventListener('storage', event => {
+  if (event.key === PROFILE_SIGNAL || event.key === PROFILE_MARKER) {
+    if (!pendingSaves && !writeFailed) location.reload();
+    else profileMessage('Profile changed in another tab. Export unsaved changes, then reload.', true);
+  }
+});
+function markEncrypted() {
+  // Only after successful IndexedDB commit. A marker prevents silent plaintext fallback.
+  try {
+    localStorage.setItem(PROFILE_MARKER, '1');
+    localStorage.removeItem(STORAGE_KEY);
+    return true;
+  } catch {
+    profileMessage('Could not clear previous plaintext browser storage. Review browser site data.', true);
+    return false;
+  }
+}
+function hydrateProfile(value) {
+  Object.assign(settings, value);
+  resetEditor();
+  $('provider').value = settings.provider;
+  syncQueryControls();
+  $('motion-enabled').checked = settings.motion;
+  syncMotion();
+  renderBookmarks();
+}
+function syncProfileControls() {
+  const available = profileMode === 'local' || profileMode === 'encrypted';
+  const editable = available && !profileBusy && !writeFailed;
+  for (const node of document.querySelectorAll('#provider, #settings section[aria-label="Appearance"] input, #settings section[aria-label="Manage favorites"] input, #settings section[aria-label="Manage favorites"] button')) node.disabled = !editable;
+  $('add-first').disabled = !editable;
+  $('profile-create').disabled = profileMode !== 'local' || !profileDB || !crypto?.subtle || profileBusy;
+  $('profile-export').disabled = profileMode !== 'encrypted' || profileBusy;
+  $('profile-sync').disabled = profileMode !== 'encrypted' || profileBusy || writeFailed;
+  $('profile-replace').disabled = profileMode !== 'encrypted' || profileBusy || writeFailed;
+  $('profile-lock').disabled = profileMode !== 'encrypted' || profileBusy || writeFailed;
+  $('favorite-hint').textContent = profileMode === 'encrypted'
+    ? 'Add links or import an HTML bookmarks export. Icons already embedded in imports stay local. Remote favicon downloads are opt-in in encrypted mode: the download button sends missing website hostnames to Icon Horse.'
+    : 'Add links or import an HTML bookmarks export. Missing favicons are fetched from Icon Horse on changes only, using website hostnames, and stored locally. Private-looking hostnames and IP addresses are skipped.';
+}
+function clearSecret() {
+  $('profile-secret').value = '';
+  $('profile-secret').type = 'password';
+  $('profile-secret-box').hidden = true;
+  $('profile-reveal').textContent = 'Show link';
+}
+$('profile-reveal').addEventListener('click', () => {
+  const show = $('profile-secret').type === 'password';
+  $('profile-secret').type = show ? 'text' : 'password';
+  $('profile-reveal').textContent = show ? 'Hide link' : 'Show link';
+});
+$('profile-hide').addEventListener('click', clearSecret);
+function profileActionAllowed() {
+  if (profileBusy || iconWorkerRunning || importBusy) {
+    profileMessage('Wait for the active bookmark operation to finish before managing the profile.', true);
+    return false;
+  }
+  return true;
+}
+function setProfileBusy(value) { profileBusy = value; syncProfileControls(); }
+function saveDownload(name, value) {
+  const url = URL.createObjectURL(new Blob([value], { type: 'application/octet-stream' }));
+  const link = document.createElement('a');
+  link.href = url; link.download = name;
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+async function fetchPublished() {
+  if (!['https:', 'http:'].includes(PROFILE_URL.protocol)) throw Error('Published profiles require HTTPS or localhost');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch(PROFILE_URL, { cache: 'no-cache', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', signal: controller.signal });
+    if (!response.ok) throw Error('Published profile unavailable');
+    const limit = Math.ceil(MAX_PROFILE_BYTES * 4 / 3) + 1024;
+    if (Number(response.headers.get('content-length')) > limit) throw Error('Published profile too large');
+    // Bound the download even if Content-Length is absent.
+    const reader = response.body.getReader();
+    let total = 0;
+    const chunks = [];
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.length;
+      if (total > limit) { await reader.cancel(); throw Error('Published profile too large'); }
+      chunks.push(value);
+    }
+    return parseEnvelope(await new Blob(chunks).text()).envelope;
+  } finally { clearTimeout(timer); }
+}
+$('profile-create').addEventListener('click', async () => {
+  if (!profileActionAllowed() || profileMode !== 'local') return;
+  if (!confirm('Create a new secret key and encrypt the current local bookmarks? Save the provisioning link securely. Only the encrypted export may be published.')) return;
+  setProfileBusy(true);
+  let raw;
+  try {
+    raw = crypto.getRandomValues(new Uint8Array(32));
+    const key = await importProfileKey(raw);
+    const envelope = await encryptProfile(key, packProfile(settings));
+    await commitProfile({ key, envelope, dirty: true, remote: null, exported: null }, null);
+    profileMode = 'encrypted';
+    const link = new URL(location.href);
+    link.hash = base64url(raw);
+    $('profile-secret').value = link.href;
+    $('profile-secret-box').hidden = false;
+    if (markEncrypted()) profileMessage('Encrypted locally. Save the provisioning link, then export personal.enc and publish it.');
+    notifyOtherTabs();
+  } catch { profileMessage('Could not create encrypted profile. Your existing settings have not been intentionally removed.', true); }
+  finally { raw?.fill(0); setProfileBusy(false); }
+});
+$('profile-export').addEventListener('click', async () => {
+  if (!profileActionAllowed() || profileMode !== 'encrypted') return;
+  setProfileBusy(true);
+  try {
+    await saveChain;
+    const current = profileRecord;
+    // In case of a failed save, allow a ciphertext-only recovery download.
+    const envelope = writeFailed ? await encryptProfile(current.key, packProfile(settings)) : current.envelope;
+    if (!writeFailed) await commitProfile({ ...current, exported: await fingerprint(envelope) }, current.revision);
+    saveDownload('personal.enc', JSON.stringify(envelope));
+    profileMessage(writeFailed ? 'Recovery export created; local saves are still blocked. Keep this encrypted file safe.' : 'Encrypted export created. Publish it as profiles/personal.enc; keep the key separate.', writeFailed);
+  } catch { profileMessage('Encrypted export failed. No plaintext file was created.', true); }
+  finally { setProfileBusy(false); }
+});
+let syncing = false;
+async function syncPublished({ force = false, automatic = false } = {}) {
+  if (syncing || profileMode !== 'encrypted' || profileBusy || writeFailed || iconWorkerRunning || importBusy) return;
+  if (force && !confirm('Replace all local bookmarks, icons, and preferences with the published encrypted profile? Unpublished local changes will be lost.')) return;
+  syncing = true;
+  const generation = changeCounter;
+  try {
+    await saveChain;
+    const initialRevision = profileRecord.revision;
+    const envelope = await fetchPublished();
+    const remote = await fingerprint(envelope);
+    const decoded = await decryptProfile(profileRecord.key, envelope);
+    if (profileBusy || writeFailed || profileMode !== 'encrypted' || generation !== changeCounter ||
+        initialRevision !== profileRecord.revision || iconWorkerRunning || importBusy) return;
+    const current = profileRecord;
+    if (!force && current.dirty && remote !== current.exported) {
+      if (remote !== current.remote) profileMessage('Published profile differs from unpublished local changes. Export your local copy or explicitly replace it.', true);
+      else if (!automatic) profileMessage('Published profile unchanged; local changes not published.');
+      return;
+    }
+    if (!force && remote === current.remote && !current.dirty) {
+      if (!automatic) profileMessage('Already up to date.');
+      return;
+    }
+    setProfileBusy(true);
+    try {
+      await commitProfile({ ...current, envelope, remote, exported: null, dirty: false }, current.revision);
+      hydrateProfile(decoded);
+      profileMessage('Published encrypted profile synchronized.');
+    } finally { setProfileBusy(false); }
+  } catch {
+    if (!automatic) profileMessage('Could not synchronize: published file unavailable, invalid, wrong key, or changed in another tab. Local data kept.', true);
+  } finally { syncing = false; }
+}
+$('profile-sync').addEventListener('click', () => void syncPublished());
+$('profile-replace').addEventListener('click', () => void syncPublished({ force: true }));
+$('profile-lock').addEventListener('click', async () => {
+  if (!profileActionAllowed() || profileMode !== 'encrypted' || syncing) return;
+  if (!confirm('Forget this browser’s key and cached profile? Save the provisioning link and publish or export any local changes first. Other devices and GitHub are not changed.')) return;
+  setProfileBusy(true);
+  try {
+    await saveChain;
+    if (writeFailed) throw Error('Unsaved changes');
+    // Preserve the marker: this browser must not revert to plaintext mode after forgetting.
+    if (!markEncrypted()) throw Error('Could not retain encrypted marker');
+    await writeProfile(null, profileRecord.revision);
+    profileRecord = null;
+    profileMode = 'locked';
+    clearSecret();
+    hydrateProfile(normalizeSettings({}));
+    profileMessage('Profile forgotten here. Open the saved provisioning link to unlock.', true);
+    notifyOtherTabs();
+  } catch { profileMessage('Could not forget the profile. Reload and check browser storage.', true); }
+  finally { setProfileBusy(false); }
+});
+function maybeAutoSync() {
+  if (document.hidden || profileMode !== 'encrypted' || profileBusy || syncing || writeFailed || iconWorkerRunning || importBusy) return;
+  // Non-secret cross-tab throttle; if localStorage is disabled, sync manually.
+  try {
+    const previous = Number(localStorage.getItem(SYNC_CLOCK) || 0);
+    if (Date.now() - previous < 15 * 60000) return;
+    localStorage.setItem(SYNC_CLOCK, String(Date.now()));
+  } catch { return; }
+  void syncPublished({ automatic: true });
+}
+async function initializeProfile() {
+  syncProfileControls();
+  let fragment = location.hash.slice(1);
+  // Remove credentials from the displayed URL before any network request.
+  if (fragment) {
+    try { history.replaceState(null, '', location.pathname + location.search); }
+    catch { profileMode = 'locked'; profileMessage('Could not remove the secret fragment. Provisioning aborted.', true); syncProfileControls(); return; }
+  }
+  try {
+    profileDB = await openProfileDB();
+    const existing = await readProfile();
+    if (fragment) {
+      if (!crypto.subtle || !isSecureContext || !/^https:$/.test(location.protocol) && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') throw Error('Secure origin required');
+      const raw = unbase64url(fragment, 32);
+      fragment = '';
+      let key;
+      try { key = await importProfileKey(raw); } finally { raw.fill(0); }
+      if ((existing || loadSettings().bookmarks.length) && !confirm('Provision this browser from the published profile? Its current local profile or favorites will be replaced.')) {
+        if (existing) { profileRecord = existing; hydrateProfile(await decryptProfile(existing.key, existing.envelope)); profileMode = 'encrypted'; }
+        else { profileMode = localMarker() ? 'locked' : 'local'; if (profileMode === 'local') hydrateProfile(loadSettings()); }
+        profileMessage('Provisioning cancelled.');
+        return;
+      }
+      const envelope = await fetchPublished();
+      const decoded = await decryptProfile(key, envelope);
+      await commitProfile({ key, envelope, dirty: false, remote: await fingerprint(envelope), exported: null }, existing?.revision || null);
+      profileMode = 'encrypted';
+      hydrateProfile(decoded);
+      if (markEncrypted()) profileMessage('Browser provisioned. The secret was removed from the address bar.');
+      notifyOtherTabs();
+    } else if (existing) {
+      const decoded = await decryptProfile(existing.key, existing.envelope);
+      profileRecord = existing;
+      profileMode = 'encrypted';
+      hydrateProfile(decoded);
+      if (markEncrypted()) profileMessage(existing.dirty ? 'Encrypted local profile; unpublished changes.' : 'Encrypted local profile unlocked.');
+    } else if (localMarker()) {
+      profileMode = 'locked';
+      profileMessage('No saved key. Open your provisioning link to restore this browser.', true);
+    } else {
+      profileMode = 'local';
+      hydrateProfile(loadSettings());
+      profileMessage('Local profile (not encrypted). Create an encrypted profile to publish it safely.');
+    }
+  } catch {
+    // Never downgrade an encrypted or provisioning browser to plaintext on failure.
+    if (fragment || location.hash || localMarker() || profileDB) {
+      profileMode = 'locked';
+      profileMessage('Profile could not be opened or provisioned. Existing storage was not intentionally replaced. Reload or use the correct provisioning link.', true);
+    } else {
+      profileMode = 'local';
+      hydrateProfile(loadSettings());
+      profileMessage('Encrypted storage unavailable; local mode only.', true);
+    }
+  } finally {
+    fragment = '';
+    syncProfileControls();
+    setTimeout(maybeAutoSync, 1500);
+  }
+}
+void initializeProfile();
+setInterval(maybeAutoSync, 15 * 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(maybeAutoSync, 1500); });
+
 </script>
 </body>
 </html>
