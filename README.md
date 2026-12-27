@@ -4,35 +4,45 @@ A lightweight, customizable, cross-browser, privacy-first start page that rememb
 ## Getting started
 Two options: use it locally on your computer, or remotely (in the cloud) from any computer. It's a self-contained HTML/JS/CSS file, so no build, package manager, or backend is required.
 
-### Locally
-Download `index.html` and open it in a modern browser.
+### Option 1: Locally
+Download the repo and open `index.html` in a modern browser.
 
-### Remotely
-Fork this repo, publish it (GitHub `Settings > Pages`), and point your browser's start page to the assigned GitHub Pages URL.
+### Option 2: Remotely
+Fork this repo, publish it (from GitHub `Settings > Pages`), and point your browser's start page to the URL that GitHub Pages assigned it (or your own custom domain).
 
 ## Features
-- Displays a peaceful, procedurally generated ambient background. Its colors gradually follow the local system clock through dawn, day, dusk, and night, with slow animation that respects the system reduced-motion preference and stops when the page is not visible.
-- Greets the user based on time of day (Good morning, Good afternoon, Good evening), with an optional name displayed only when the encrypted personal profile is unlocked.
-- Search the web from a choice of search engines (by default: DuckDuckGo), AI assistants, or reference websites.
-- Displays the user's favorite bookmarks alphabetically in rows, with locally cached favicons, downloaded when adding or importing favorites where needed, and generated letter fallbacks.
 
-- Ordinary local mode stores preferences and favorites in localStorage. Optional encrypted profile mode stores a non-extractable Web Crypto key and an authenticated encrypted snapshot in IndexedDB. No account or backend is required.
+### Encrypted bookmarks
+The `index.htm` page displays the bookmarks of your choice along with their locally-cached favicons. You only need to set up the bookmarks once, either by adding them manually, or by importing an HTML export of your browser's bookmarks. After that, the bookmarks are stored (locally or in your forked repo, depending on the option you chose) as a `profiles/personal.enc` AES-256 file. That file requires your own personal key to decrypt. That key is what gets passed in the URL after the `#`, which means the decryption is processed locally within your browser and the key never travels over the internet.
+
+### Locally-generated background
+Unlike other extensions that pull images from the internet, this page displays a peaceful, ambient background that is 100% procedurally generated using CSS. Its colors gradually follow the local system clock through dawn, day, dusk, and night, with slow animation that respects the system reduced-motion preference and stops when the page is not visible.
+
+### Time-aware greeting
+A message greets you based on time of day, with an optional nameof your choice displayed only when the encrypted personal profile is unlocked.
+
+### Search box
+Start your day on the web from a choice of search engines (by default: DuckDuckGo), AI assistants, or reference websites.
 
 ## Motivation
-I was looking to replace the [Bonjourr extension](https://github.com/victrme/Bonjourr) for Safari following news of its [deprecation](https://ko-fi.com/post/On-why-we-wont-be-renewing-our-Apple-Developer-ac-W7W31WQTJ5). I decided to create Marhabaa, an independent project named after the Arabic greeting *marhaba*, with a doubled final ‘a’ as a nod to its inspiration. Marhabaa is not affiliated with Bonjourr.
+I was looking to replace the [Bonjourr extension](https://github.com/victrme/Bonjourr) for Safari following news of its [deprecation](https://ko-fi.com/post/On-why-we-wont-be-renewing-our-Apple-Developer-ac-W7W31WQTJ5). I decided to create this small independent project named after the Arabic greeting *marhaba*, with a doubled final ‘a’ as a nod to its inspiration. Marhabaa is not affiliated with Bonjourr.
 
 ## Usage
 
 ### Encrypted personal profile (optional)
 
-Use a dedicated HTTPS origin, such as `https://marhabaa.pellegr.in/`, with GitHub Pages serving the repository. Ordinary users can use Marhabaa without provisioning a key. Encrypted mode requires HTTPS (or localhost for testing), Web Crypto, and IndexedDB.
+Use a dedicated HTTPS origin (in my case, `https://marhabaa.pellegr.in/`), with GitHub Pages serving the repository. Ordinary users can use Marhabaa without provisioning a key.
 
 #### First browser: create and publish
-1. Open the hosted homepage, then Settings > Personal profile > **Create encrypted profile**. This encrypts the current favorites and preferences locally. For maximum privacy, create the encrypted profile before importing sensitive bookmarks.
-2. Save the one-time provisioning link in your password manager. It contains a randomly generated 256-bit secret in the URL fragment. The key is imported into Web Crypto as non-extractable and stored in IndexedDB. The UI cannot recover the original link later. Clear the displayed link after saving it.
-3. Add or import bookmarks. In encrypted mode, automatic remote favicon downloads are disabled so that sensitive hostnames are not disclosed. Embedded icons are retained. Use **Download missing favicons** only if you consent to sending missing hostnames to Icon Horse.
-4. In Settings > Personal profile, enter your preferred name and select **Save name** (optional). A personalized greeting appears only after successful profile unlock. Clear the field and save to return to the generic greeting. Choose **Export encrypted profile**. Commit only the resulting `personal.enc` file as `profiles/personal.enc` on your Pages publishing branch. Never commit the provisioning link, the key, plaintext bookmark exports, or any unencrypted personal configuration.
-5. Once Pages serves the file, select **Check published profile** to confirm the published version.
+1. Open the hosted homepage, then Settings > Personal profile > Create encrypted profile. This encrypts the current favorites and preferences locally. For maximum privacy, create the encrypted profile before importing sensitive bookmarks.
+
+2. Save the one-time provisioning link in your password manager. It contains a randomly generated 256-bit secret in the URL fragment. The UI cannot recover the original link later. Clear the displayed link after saving it.
+
+3. Add or import bookmarks. In encrypted mode, automatic remote favicon downloads are disabled so that sensitive hostnames are not disclosed. Embedded icons are retained. Use `Download missing favicons` only if you consent to sending missing hostnames to Icon Horse (a favicon service).
+
+4. In Settings > Personal profile, enter your preferred name and select `Save name` (optional). A personalized greeting appears only after successful profile unlock. Clear the field and save to return to the generic greeting. Choose `Export encrypted profile`. Commit only the resulting `personal.enc` file as `profiles/personal.enc` on your Pages publishing branch. Never commit the provisioning link, the key, plaintext bookmark exports, or any unencrypted personal configuration.
+
+5. Once Pages serves the file, select `Check published profile` to confirm the published version.
 
 #### Additional browsers
 Open the saved full provisioning link once on each browser. Marhabaa removes the fragment from the visible address before fetching the encrypted file, then authenticates and decrypts it locally. It saves the key and ciphertext in IndexedDB only after successful authentication. A wrong key, damaged payload, or failed request does not replace the existing vault.
