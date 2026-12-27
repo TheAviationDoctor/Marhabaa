@@ -1,0 +1,6 @@
+# Personal plaintext exports and secret material (not a substitute for reviewing git status)
+marhabaa-favorites.html
+marhabaa-settings.json
+marhabaa-personal.html
+*.key
+.env
