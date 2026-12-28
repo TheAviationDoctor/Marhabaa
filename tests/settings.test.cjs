@@ -33,7 +33,7 @@ function harness() {
     section("function toggleSettings(open)", "$('settings-toggle').addEventListener"),
     section("$('profile-lock').addEventListener", "function maybeAutoSync()"),
     section("$('profile-start-fresh').addEventListener", "// Pasting a provisioning URL"),
-    "return {$,fields,favorites,toggleSettings,syncProfileControls,state:()=>({profileMode,profileBusy,vault,marked,hydrated,notified}),setVault:v=>{vault=v},greetingText,settings,saves:()=>saves};"
+    "return {$,fields,favorites,toggleSettings,syncProfileControls,state:()=>({profileMode,profileBusy,vault,marked,hydrated,notified}),setVault:v=>{vault=v},setMode:v=>{profileMode=v;syncProfileControls()},greetingText,settings,saves:()=>saves};"
   ].join('\n'))();
 }
 test('cog exposes expanded state and accessible open/close names', () => {
@@ -113,4 +113,32 @@ test('name setting is saved only while encrypted and can be cleared', async () =
   submit();
   assert.equal(ui.settings.name,'');
   assert.equal(ui.saves(),2);
+});
+
+test('bookmark panel shows the correct local vault label and lock icon', () => {
+  const ui=harness();
+  ui.syncProfileControls();
+  assert.equal(ui.$('bookmark-vault').hidden,false);
+  assert.equal(ui.$('bookmark-vault-label').textContent,'Local encrypted bookmark vault');
+  assert.equal(ui.$('vault-icon-closed').hidden,false);
+  assert.equal(ui.$('vault-icon-open').hidden,true);
+  ui.setMode('local');
+  assert.equal(ui.$('bookmark-vault').hidden,false);
+  assert.equal(ui.$('bookmark-vault-label').textContent,'Local bookmark vault');
+  assert.equal(ui.$('vault-icon-closed').hidden,true);
+  assert.equal(ui.$('vault-icon-open').hidden,false);
+  ui.setMode('starting');
+  assert.equal(ui.$('bookmark-vault').hidden,true);
+  ui.setMode('locked');
+  assert.equal(ui.$('bookmark-vault').hidden,true);
+});
+test('forget hides the vault until an encrypted or local profile is available', async () => {
+  const ui=harness();
+  ui.syncProfileControls();
+  await ui.$('profile-lock').events.click();
+  assert.equal(ui.$('bookmark-vault').hidden,true);
+  await ui.$('profile-start-fresh').events.click();
+  assert.equal(ui.$('bookmark-vault').hidden,false);
+  assert.equal(ui.$('bookmark-vault-label').textContent,'Local bookmark vault');
+  assert.equal(ui.$('vault-icon-open').hidden,false);
 });
