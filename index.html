@@ -33,7 +33,14 @@
   button, input, select { border: 1px solid #ffffff40; border-radius: .6rem; background: #16222b; padding: .65rem .8rem; }
   button:hover { background: #334653; }
   :focus-visible { outline: 2px solid #c4e8ff; outline-offset: 3px; }
-  #search-form { display: flex; gap: .5rem; padding: .5rem; margin: 2rem auto; border-radius: 1rem; background: #14212bd9; border: 1px solid #ffffff35; }
+  #search-form, #bookmark-vault { width: 100%; border-radius: 1rem; background: #14212bd9; border: 1px solid #ffffff35; }
+  #search-form { display: flex; gap: .5rem; padding: .5rem; margin: 2rem auto; }
+  #bookmark-vault { padding: .85rem 1rem 1rem; margin: 0 auto; }
+  #bookmark-vault-heading { display: flex; align-items: center; gap: .35rem; margin: 0 0 .65rem; text-align: left; color: #c1ced8; font-size: .75rem; font-weight: 400; line-height: 1.4; }
+  #bookmark-vault-heading > span { flex-shrink: 0; }
+  #bookmark-vault-heading svg { display: block; width: 13px; height: 13px; }
+  #bookmarks:empty { display: none; }
+  #bookmark-vault:has(#bookmarks:empty) #bookmark-vault-heading { margin-bottom: 0; }
   #query { flex: 1; background: transparent; border-color: transparent; }
   #query::placeholder { color: #d0d8dd; }
   #search-form button { background: #334653; }
@@ -89,10 +96,15 @@
         <option value="wikipedia">Wikipedia</option>
       </optgroup>
     </select>
-    <input id="query" type="search" aria-label="Search the web" placeholder="Search the web" autocomplete="off" required>
+    <input id="query" type="search" aria-label="Search the web" placeholder="Search the web" autocomplete="off" autofocus required>
     <button id="query-submit" type="submit">Search</button>
   </form>
-  <section aria-label="Favorite bookmarks">
+  <section id="bookmark-vault" aria-labelledby="bookmark-vault-heading" hidden>
+    <h2 id="bookmark-vault-heading">
+      <span id="vault-icon-closed" aria-hidden="true" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><path d="M12 15v2"/></svg></span>
+      <span id="vault-icon-open" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0"/><path d="M12 15v2"/></svg></span>
+      <span id="bookmark-vault-label">Local bookmark vault</span>
+    </h2>
     <ul id="bookmarks"></ul>
   </section>
 </main>
@@ -412,6 +424,11 @@ function syncQueryControls() {
 }
 $('provider').value = settings.provider;
 syncQueryControls();
+// Native autofocus is preferred. Some browsers ignore it on initial navigation.
+// Only focus when nothing else has focus; never steal focus after profile hydration.
+if (document.activeElement === document.body || document.activeElement === document.documentElement) {
+  $('query').focus({ preventScroll: true });
+}
 $('provider').addEventListener('change', () => {
   settings.provider = $('provider').value;
   syncQueryControls();
@@ -793,6 +810,7 @@ function hydrateProfile(value) {
   renderBookmarks();
 }
 function syncProfileControls() {
+  syncBookmarkVault();
   const available = profileMode === 'local' || profileMode === 'encrypted';
   const editable = available && !profileBusy && !writeFailed;
   const locked = profileMode === 'locked';
@@ -828,6 +846,14 @@ $('profile-name-form').addEventListener('submit', event => {
   updateGreeting();
   saveSettings();
 });
+// Describe the local snapshot only after successful profile hydration.
+function syncBookmarkVault() {
+  const encrypted = profileMode === 'encrypted';
+  $('bookmark-vault').hidden = profileMode !== 'local' && !encrypted;
+  $('vault-icon-closed').hidden = !encrypted;
+  $('vault-icon-open').hidden = encrypted;
+  $('bookmark-vault-label').textContent = encrypted ? 'Local encrypted bookmark vault' : 'Local bookmark vault';
+}
 function clearSecret() {
   $('profile-secret').value = '';
   $('profile-secret').type = 'password';

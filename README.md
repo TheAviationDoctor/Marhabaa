@@ -15,6 +15,9 @@ Fork this repo, publish it (from GitHub `Settings > Pages`), and point your brow
 ### Encrypted bookmarks
 The `index.htm` page displays the bookmarks of your choice along with their locally-cached favicons. You only need to set up the bookmarks once, either by adding them manually, or by importing an HTML export of your browser's bookmarks. After that, the bookmarks are stored (locally or in your forked repo, depending on the option you chose) as a `profiles/personal.enc` AES-256 file. That file requires your own personal key to decrypt. That key is what gets passed in the URL after the `#`, which means the decryption is processed locally within your browser and the key never travels over the internet.
 
+
+The bookmark panel matches the search bar in width, background, border, and corner radius. Its header displays **Local encrypted bookmark vault** with a closed lock after successful decryption, or **Local bookmark vault** with an open lock in ordinary local mode. The panel stays hidden while the profile is loading or locked. Encrypted bookmarks are rendered from the locally cached encrypted snapshot in IndexedDB, not by fetching the published `personal.enc` on every page load.
+
 ### Locally-generated background
 Unlike other extensions that pull images from the internet, this page displays a peaceful, ambient background that is 100% procedurally generated using CSS. Its colors gradually follow the local system clock through dawn, day, dusk, and night, with slow animation that respects the system reduced-motion preference and stops when the page is not visible.
 
