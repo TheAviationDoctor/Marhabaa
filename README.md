@@ -1,20 +1,38 @@
 # Marhabaa
-A lightweight, customizable, cross-browser, privacy-first start page that remembers your bookmarks.
+
+A lightweight, customizable, cross-browser, privacy-first start page that remembers and displays your favorite bookmarks from an encrypted container file that you own.
+It consists of a self-contained HTML/JS/CSS file and a companion container file encrypted in-browser with your own key, so no build, package manager, or backend is required.
 
 ## Getting started
-Two options: use it locally on your computer, or remotely (in the cloud) from any computer. It's a self-contained HTML/JS/CSS file, so no build, package manager, or backend is required.
 
-### Option 1: Locally
-Download the repo and open `index.html` in a modern browser.
+### Option 1: Single browser / single computer setup
 
-### Option 2: Remotely
-Fork this repo, publish it (from GitHub `Settings > Pages`), and point your browser's start page to the URL that GitHub Pages assigned it (or your own custom domain).
+To use the start page for one browser on a single computer, then you just need two quick steps:
+1. Download the repo to your computer.
+2. Point your browser's start page to the `index.html` file inside it.
+
+### Option 2: Multi browser or multi-computer setup
+
+To sync the start page across multiple browsers and/or computers, then you should:
+1. Fork this repo.
+2. Publish the fork as-is using Github Pages (go to GitHub's `Settings` and then `Pages` — it's free).
+3. Note the URL that GitHub assigned to it (or use your own custom domain).
+4. Point your browser's start page to that URL.
+
+You *could* skip steps 1–3 and point your browser to my own published endpoint (https://marhabaa.pellegr.in) but I cannot guarantee the longevity of that custom subdomain.
+
+Once you're done with either option 1 or 2:
+1. Load the start page in your browser.
+2. Click on the settings icon in the bottom right.
+3. Add or import your favorite bookmarks from within the settings window.
+4. Click on `Create encrypted profile` to save your bookmarks (and, optionally, greeting name) to a local container.
+
+If you used option 2, you should also push the changes so that the encrypted container goes inside your forked repo and gets published at the GitHub Pages URL.
 
 ## Features
 
 ### Encrypted bookmarks
 The `index.htm` page displays the bookmarks of your choice along with their locally-cached favicons. You only need to set up the bookmarks once, either by adding them manually, or by importing an HTML export of your browser's bookmarks. After that, the bookmarks are stored (locally or in your forked repo, depending on the option you chose) as a `profiles/personal.enc` AES-256 file. That file requires your own personal key to decrypt. That key is what gets passed in the URL after the `#`, which means the decryption is processed locally within your browser and the key never travels over the internet.
-
 
 The bookmark panel matches the search bar in width, background, border, and corner radius. Its header displays **Local encrypted bookmark vault** with a closed lock after successful decryption, or **Local bookmark vault** with an open lock in ordinary local mode. The panel stays hidden while the profile is loading or locked. Encrypted bookmarks are rendered from the locally cached encrypted snapshot in IndexedDB, not by fetching the published `personal.enc` on every page load.
 
