@@ -96,7 +96,7 @@
         <option value="wikipedia">Wikipedia</option>
       </optgroup>
     </select>
-    <input id="query" type="search" aria-label="Search the web" placeholder="Search the web" autocomplete="off" required>
+    <input id="query" type="search" aria-label="Search the web" placeholder="Search the web" autocomplete="off" autofocus required>
     <button id="query-submit" type="submit">Search</button>
   </form>
   <section id="bookmark-vault" aria-labelledby="bookmark-vault-heading" hidden>
@@ -424,6 +424,11 @@ function syncQueryControls() {
 }
 $('provider').value = settings.provider;
 syncQueryControls();
+// Native autofocus is preferred. Some browsers ignore it on initial navigation.
+// Only focus when nothing else has focus; never steal focus after profile hydration.
+if (document.activeElement === document.body || document.activeElement === document.documentElement) {
+  $('query').focus({ preventScroll: true });
+}
 $('provider').addEventListener('change', () => {
   settings.provider = $('provider').value;
   syncQueryControls();
