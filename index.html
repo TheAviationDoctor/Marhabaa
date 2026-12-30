@@ -667,7 +667,7 @@ function moveBookmark(url,category) {
   if (!canEditBookmarks() || !settings.categories.some(c=>c.id===category)) return;
   const item = settings.bookmarks.find(b=>b.url===url);
   if (!item || item.category===category) return;
-  if (editingUrl===url) resetEditor();
+  if (editingUrl===url) closeEditor();
   changeBookmarks(settings.bookmarks.map(b=>b.url===url?{...b,category}:b),'Favorite moved.');
 }
 function setAddMenu(open) {
@@ -879,10 +879,13 @@ async function encryptProfile(key, snapshot) {
   const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: PROFILE_AAD, tagLength: 128 }, key, bytes));
   return { version: 1, algorithm: 'AES-256-GCM', iv: base64url(iv), ciphertext: base64url(ciphertext) };
 }
-async function decryptProfile(key, envelope) {
+async function decryptProfilePayload(key, envelope) {
   const parsed = parseEnvelope(JSON.stringify(envelope));
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: parsed.iv, additionalData: PROFILE_AAD, tagLength: 128 }, key, parsed.ciphertext);
-  return unpackProfile(JSON.parse(decoder.decode(plain)));
+  return JSON.parse(decoder.decode(plain));
+}
+async function decryptProfile(key, envelope) {
+  return unpackProfile(await decryptProfilePayload(key,envelope));
 }
 async function fingerprint(envelope) {
   return base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(JSON.stringify(envelope)))));
@@ -1088,10 +1091,13 @@ async function exportEncryptedProfile() {
     await saveChain;
     const current = profileRecord;
     // In case of a failed save, allow a ciphertext-only recovery download.
-    // Re-encode on explicit export to remove any legacy icon data; never rewrite on startup.
-    const envelope = await encryptProfile(current.key, packProfile(settings));
+    // Reuse unchanged ciphertext; re-encode legacy payloads without icons or greeting name.
+    const snapshot=packProfile(settings);
+    const unchanged=!writeFailed && JSON.stringify(await decryptProfilePayload(current.key,current.envelope))===JSON.stringify(snapshot);
+    const envelope=unchanged?current.envelope:await encryptProfile(current.key,snapshot);
+    const exported=await fingerprint(envelope);
     saveDownload('personal.enc', JSON.stringify(envelope));
-    if (!writeFailed) await commitProfile({ ...current, envelope, dirty: true, exported: await fingerprint(envelope) }, current.revision);
+    if (!writeFailed) await commitProfile({ ...current, envelope, dirty: exported!==current.remote, exported }, current.revision);
     vaultMessage('Encrypted file download requested. Publish personal.enc to synchronize other browsers.');
     profileMessage(writeFailed ? 'Recovery export created; local saves are still blocked. Keep this encrypted file safe.' : 'Encrypted export created. Publish it as profiles/personal.enc; keep the key separate.', writeFailed);
   } catch { profileMessage('Encrypted export or local tracking failed. Retry the export; no plaintext file was created.', true); }
