@@ -56,6 +56,13 @@
   .vault-panel-title { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
   .vault-panel-title h2 { margin: 0; }
   #vault-message { text-align: left; margin: .65rem 0 0; }
+  #vault-editor { box-sizing: border-box; width: min(540px, calc(100% - 2rem)); max-width: calc(100% - 2rem); max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow: auto; overscroll-behavior: contain; margin: auto; padding: 1.25rem; border: 1px solid #ffffff40; border-radius: 1rem; background: #16222b; color: #fffcf0; box-shadow: 0 1rem 4rem #0008; }
+  #vault-editor::backdrop { background: #080e16a8; }
+  #vault-editor .vault-panel-title { margin-bottom: .85rem; }
+  #vault-editor .vault-panel-title h2 { font-size: 1.05rem; }
+  #vault-editor .actions { margin-bottom: 0; }
+  #vault-editor .hint:empty { display: none; }
+  @media (max-width: 480px) { #vault-editor { padding: 1rem; } }
   #bookmarks:empty { display: none; }
   #query { flex: 1; background: transparent; border-color: transparent; }
   #query::placeholder { color: #d0d8dd; }
@@ -77,9 +84,22 @@
   #bookmarks a:hover, #bookmarks a:focus-visible { color: var(--ink-paper); background: #ffffff12; }
   .bookmark-category.drop-target { outline: 1px dashed var(--category-color); outline-offset: 5px; }
   #category-preview { display: flex; align-items: center; gap: .45rem; padding: .55rem 0; font-weight: 600; }
-  .category-fields { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+  .category-picker { min-width: 0; margin: .8rem 0; padding: 0; border: 0; }
+  .category-picker legend { font-size: .85rem; padding: 0; margin-bottom: .4rem; }
+  .picker-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(40px,1fr)); gap: .35rem; max-width: 520px; }
+  .color-grid { grid-template-columns: repeat(auto-fit,minmax(36px,1fr)); max-width: 365px; }
+  .vault-panel .picker-option { position: relative; display: block; margin: 0; cursor: pointer; }
+  .vault-panel .picker-option input[type="radio"] { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; opacity: 0; }
+  .picker-tile { height: 40px; display: grid; place-items: center; border: 1px solid #ffffff30; border-radius: .45rem; background: #ffffff08; color: #cecdc3; }
+  .picker-tile svg { width: 21px; height: 21px; pointer-events: none; }
+  .picker-option:hover .picker-tile { border-color: #ffffff80; background: #ffffff15; }
+  .picker-option input:checked + .picker-tile { border-color: #c4e8ff; box-shadow: inset 0 0 0 1px #c4e8ff; background: #ffffff20; color: #fffcf0; }
+  .picker-option input:focus-visible + .picker-tile { outline: 2px solid #c4e8ff; outline-offset: 2px; }
+  .picker-option input:disabled + .picker-tile { opacity: .45; cursor: not-allowed; }
+  .picker-swatch { position: relative; width: 24px; height: 24px; border-radius: .3rem; background: var(--swatch-color); }
+  .picker-option input:checked + .picker-tile .picker-swatch::after { content: ""; position: absolute; width: 6px; height: 11px; top: 4px; left: 8px; border: solid #100f0f; border-width: 0 2px 2px 0; transform: rotate(45deg); }
   @media (max-width: 620px) { #bookmarks { grid-template-columns: repeat(2,minmax(0,1fr)); } }
-  @media (max-width: 380px) { #bookmarks, .category-fields { grid-template-columns: 1fr; } }
+  @media (max-width: 380px) { #bookmarks { grid-template-columns: 1fr; } }
   button:disabled { cursor: not-allowed; opacity: .55; }
   .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
   .hint { font-size: .85rem; color: #d3dde3; }
@@ -161,14 +181,20 @@
     </div>
 
     </div>
-    <div id="vault-editor" class="vault-panel" hidden>
+  </section>
+</main>
+<dialog id="vault-editor" class="vault-panel" aria-labelledby="vault-editor-title">
       <div class="vault-panel-title"><h2 id="vault-editor-title">Edit vault</h2><button id="vault-editor-close" class="vault-icon" type="button" aria-label="Close editor">×</button></div>
       <form id="category-form" hidden>
         <label>Category name <input id="category-name" maxlength="80" required placeholder="e.g. Finance"></label>
-        <div class="category-fields">
-          <label>Icon <select id="category-icon"></select></label>
-          <label>Color <select id="category-color"></select></label>
-        </div>
+        <fieldset class="category-picker">
+          <legend>Icon</legend>
+          <div id="category-icon" class="picker-grid"></div>
+        </fieldset>
+        <fieldset class="category-picker">
+          <legend>Color</legend>
+          <div id="category-color" class="picker-grid color-grid"></div>
+        </fieldset>
         <div id="category-preview" aria-hidden="true"></div>
         <p id="category-message" class="hint" role="status"></p>
         <div class="actions">
@@ -191,9 +217,7 @@
         </div>
       </form>
       <div id="import-panel" hidden><p class="hint">Import HTML bookmarks; folder paths become categories.</p><label>Bookmark file <input id="bookmark-import" type="file" accept=".html,.htm,text/html"></label><p id="import-message" class="hint" role="status"></p></div>
-    </div>
-  </section>
-</main>
+</dialog>
 <noscript>This homepage requires JavaScript for search and favorites.</noscript>
 <script>
 'use strict';
@@ -615,16 +639,25 @@ function resetEditor() {
   $('bookmark-save').textContent = 'Add bookmark';
   $('bookmark-remove').hidden = true;
 }
+function selectedCategoryOption(id) {
+  return $(id).querySelector('input:checked')?.value || (id === 'category-icon' ? 'folder' : 'blue');
+}
+function selectCategoryOption(id, value) {
+  const options = [...$(id).querySelectorAll('input[type="radio"]')];
+  const selected = options.find(option => option.value === value) ||
+    options.find(option => option.value === (id === 'category-icon' ? 'folder' : 'blue'));
+  if (selected) selected.checked = true;
+}
 function updateCategoryPreview() {
-  const icon = $('category-icon').value;
-  const color = $('category-color').value;
+  const icon = selectedCategoryOption('category-icon');
+  const color = selectedCategoryOption('category-color');
   categoryHeading($('category-preview'),{icon,color,name:categoryName($('category-name').value)||'Category'});
 }
 function resetCategoryEditor() {
   editingCategory = null;
   $('category-form').reset();
-  $('category-icon').value = 'folder';
-  $('category-color').value = 'blue';
+  selectCategoryOption('category-icon','folder');
+  selectCategoryOption('category-color','blue');
   $('category-save').textContent = 'Add category';
   $('category-up').hidden = true;
   $('category-down').hidden = true;
@@ -634,26 +667,44 @@ function resetCategoryEditor() {
 function initCategoryControls() {
   for (const [id,keys] of [['category-icon',Object.keys(CATEGORY_ICONS).sort()],['category-color',Object.keys(CATEGORY_COLORS)]]) {
     for (const key of keys) {
-      const option = document.createElement('option');
-      option.value = key;
-      option.textContent = key.replace(/-/g,' ').replace(/^./,c=>c.toUpperCase());
-      $(id).append(option);
+      const label = document.createElement('label');
+      label.className = 'picker-option';
+      const name = key.replace(/-/g,' ').replace(/^./,c=>c.toUpperCase());
+      label.title = name;
+      const radio = document.createElement('input');
+      radio.type = 'radio';
+      radio.name = id;
+      radio.value = key;
+      radio.setAttribute('aria-label',name);
+      radio.defaultChecked = key === (id === 'category-icon' ? 'folder' : 'blue');
+      const tile = document.createElement('span');
+      tile.className = 'picker-tile';
+      tile.setAttribute('aria-hidden','true');
+      if (id === 'category-icon') tile.innerHTML = iconMarkup(key);
+      else {
+        const swatch = document.createElement('span');
+        swatch.className = 'picker-swatch';
+        swatch.style.setProperty('--swatch-color',CATEGORY_COLORS[key]);
+        tile.append(swatch);
+      }
+      label.append(radio,tile);
+      $(id).append(label);
     }
     $(id).addEventListener('change',updateCategoryPreview);
   }
   $('category-name').addEventListener('input',updateCategoryPreview);
   resetCategoryEditor();
 }
-function changeBookmarks(items,message) {
+function changeBookmarks(items) {
   const next = cleanBookmarks(items,settings.categories);
   if (JSON.stringify(next)===JSON.stringify(settings.bookmarks)) return;
   settings.bookmarks = next;
   saveSettings();
   renderBookmarks();
   syncProfileControls();
-  vaultMessage(message);
+  vaultMessage('');
 }
-function changeCategories(items,message) {
+function changeCategories(items) {
   const next = cleanCategories(items);
   if (JSON.stringify(next)===JSON.stringify(settings.categories)) return;
   settings.categories = next;
@@ -661,25 +712,37 @@ function changeCategories(items,message) {
   saveSettings();
   renderBookmarks();
   syncProfileControls();
-  vaultMessage(message);
+  vaultMessage('');
 }
 function moveBookmark(url,category) {
   if (!canEditBookmarks() || !settings.categories.some(c=>c.id===category)) return;
   const item = settings.bookmarks.find(b=>b.url===url);
   if (!item || item.category===category) return;
   if (editingUrl===url) closeEditor();
-  changeBookmarks(settings.bookmarks.map(b=>b.url===url?{...b,category}:b),'Favorite moved.');
+  changeBookmarks(settings.bookmarks.map(b=>b.url===url?{...b,category}:b));
 }
 function setAddMenu(open) {
   open=Boolean(open&&canEditBookmarks());
   $('vault-add-menu').hidden=!open;
   $('vault-add').setAttribute('aria-expanded',String(open));
 }
+let editorReturnFocus=null;
 function closeEditor(focus=false) {
-  for(const id of ['vault-editor','category-form','bookmark-form','import-panel']) $(id).hidden=true;
+  const dialog=$('vault-editor');
+  const wasOpen=dialog.open;
+  if(wasOpen) dialog.close();
+  for(const id of ['category-form','bookmark-form','import-panel']) $(id).hidden=true;
   resetEditor();resetCategoryEditor();
   for(const id of ['category-message','bookmark-message','import-message']) $(id).textContent='';
-  if(focus&&!$('vault-add').hidden) $('vault-add').focus();
+  const previous=editorReturnFocus;
+  editorReturnFocus=null;
+  if(focus&&wasOpen) {
+    const target=previous?.isConnected&&previous.tagName==='BUTTON'&&!previous.disabled&&previous.getClientRects().length?previous:$('vault-add');
+    if(!target.hidden&&!target.disabled) target.focus({preventScroll:true});
+  }
+}
+function cancelEditor() {
+  if(!importBusy) closeEditor(true);
 }
 function setProfilePanel(open,focus=false) {
   if(open){setAddMenu(false);closeEditor();}
@@ -689,19 +752,20 @@ function setProfilePanel(open,focus=false) {
 }
 function openEditor(kind,item=null) {
   if(!canEditBookmarks())return;
+  const trigger=document.activeElement;
   setAddMenu(false);setProfilePanel(false);closeEditor();refreshCategorySelect();
-  $('vault-editor').hidden=false;
+  editorReturnFocus=trigger;
   $('vault-editor-title').textContent=kind==='category'?(item?'Edit category':'New category'):kind==='bookmark'?(item?'Edit bookmark':'New bookmark'):'Import bookmarks';
   if(kind==='category'){
     $('category-form').hidden=false;
-    if(item){editingCategory=item.id;$('category-name').value=item.name;$('category-icon').value=item.icon;$('category-color').value=item.color;$('category-save').textContent='Save category';$('category-up').hidden=false;$('category-down').hidden=false;$('category-remove').hidden=item.id===DEFAULT_CATEGORY.id;updateCategoryPreview();}
-    $('category-name').focus();
+    if(item){editingCategory=item.id;$('category-name').value=item.name;selectCategoryOption('category-icon',item.icon);selectCategoryOption('category-color',item.color);$('category-save').textContent='Save category';$('category-up').hidden=false;$('category-down').hidden=false;$('category-remove').hidden=item.id===DEFAULT_CATEGORY.id;updateCategoryPreview();}
   }else if(kind==='bookmark'){
     $('bookmark-form').hidden=false;
     if(item){editingUrl=item.url;$('bookmark-name').value=item.name;$('bookmark-url').value=item.url;$('bookmark-category').value=item.category;$('bookmark-save').textContent='Save bookmark';$('bookmark-remove').hidden=false;}
-    $('bookmark-name').focus();
-  }else{$('import-panel').hidden=false;$('bookmark-import').focus();}
+  }else{$('import-panel').hidden=false;}
   syncProfileControls();
+  $('vault-editor').showModal();
+  $(kind==='category'?'category-name':kind==='bookmark'?'bookmark-name':'bookmark-import').focus({preventScroll:true});
 }
 function vaultMessage(message){$('vault-message').textContent=message;$('vault-message').hidden=!message;}
 function contextualButton(kind,description,action){
@@ -737,21 +801,22 @@ $('vault-add').addEventListener('click',()=>setAddMenu($('vault-add-menu').hidde
 $('add-category').addEventListener('click',()=>openEditor('category'));
 $('add-bookmark').addEventListener('click',()=>openEditor('bookmark'));
 $('add-import').addEventListener('click',()=>openEditor('import'));
-$('vault-editor-close').addEventListener('click',()=>closeEditor(true));
+$('vault-editor-close').addEventListener('click',cancelEditor);
+$('vault-editor').addEventListener('cancel',event=>{event.preventDefault();cancelEditor();});
 $('vault-profile-toggle').addEventListener('click',()=>setProfilePanel($('profile-panel').hidden,true));
 $('profile-close').addEventListener('click',()=>setProfilePanel(false,true));
 document.addEventListener('click',event=>{if(!$('vault-add-menu').hidden&&!$('vault-add-menu').contains(event.target)&&!$('vault-add').contains(event.target))setAddMenu(false);});
-document.addEventListener('keydown',event=>{if(event.key!=='Escape')return;if(!$('vault-add-menu').hidden){setAddMenu(false);$('vault-add').focus();}else if(!$('vault-editor').hidden)closeEditor(true);else if(!$('profile-panel').hidden)setProfilePanel(false,true);});
+document.addEventListener('keydown',event=>{if(event.key!=='Escape')return;if(!$('vault-add-menu').hidden){setAddMenu(false);$('vault-add').focus();}else if($('vault-editor').open)return;else if(!$('profile-panel').hidden)setProfilePanel(false,true);});
 function reorderEditingCategory(delta){
   if(!canEditBookmarks()||!editingCategory)return;
   const categories=[...settings.categories],i=categories.findIndex(c=>c.id===editingCategory),j=i+delta;
   if(i<0||j<0||j>=categories.length)return;
-  [categories[i],categories[j]]=[categories[j],categories[i]];changeCategories(categories,'Category order updated.');
+  [categories[i],categories[j]]=[categories[j],categories[i]];changeCategories(categories);
 }
 $('category-up').addEventListener('click',()=>reorderEditingCategory(-1));
 $('category-down').addEventListener('click',()=>reorderEditingCategory(1));
-$('category-remove').addEventListener('click',()=>{if(!canEditBookmarks()||!editingCategory||editingCategory===DEFAULT_CATEGORY.id)return;if(!confirm('Remove this category? Its links will move to '+settings.categories.find(c=>c.id===DEFAULT_CATEGORY.id).name+'.'))return;changeCategories(settings.categories.filter(c=>c.id!==editingCategory),'Category removed; links preserved.');closeEditor(true);});
-$('bookmark-remove').addEventListener('click',()=>{if(!canEditBookmarks()||!editingUrl||!confirm('Remove this bookmark?'))return;changeBookmarks(settings.bookmarks.filter(b=>b.url!==editingUrl),'Bookmark removed.');closeEditor(true);});
+$('category-remove').addEventListener('click',()=>{if(!canEditBookmarks()||!editingCategory||editingCategory===DEFAULT_CATEGORY.id)return;if(!confirm('Remove this category? Its links will move to '+settings.categories.find(c=>c.id===DEFAULT_CATEGORY.id).name+'.'))return;changeCategories(settings.categories.filter(c=>c.id!==editingCategory));closeEditor(true);});
+$('bookmark-remove').addEventListener('click',()=>{if(!canEditBookmarks()||!editingUrl||!confirm('Remove this bookmark?'))return;changeBookmarks(settings.bookmarks.filter(b=>b.url!==editingUrl));closeEditor(true);});
 $('category-form').addEventListener('submit',event=>{
   event.preventDefault();if (!canEditBookmarks()) return;
   const name=categoryName($('category-name').value);
@@ -759,21 +824,21 @@ $('category-form').addEventListener('submit',event=>{
   if (settings.categories.some(c=>c.id!==editingCategory && c.name.toLocaleLowerCase()===name.toLocaleLowerCase())) {
     $('category-message').textContent='A category with this name already exists.';return;
   }
-  const category={id:editingCategory||makeCategoryId(settings.categories),name,icon:$('category-icon').value,color:$('category-color').value};
+  const category={id:editingCategory||makeCategoryId(settings.categories),name,icon:selectedCategoryOption('category-icon'),color:selectedCategoryOption('category-color')};
   const updated=editingCategory?settings.categories.map(c=>c.id===editingCategory?category:c):[...settings.categories,category];
-  changeCategories(updated,editingCategory?'Category updated.':'Category added.');
+  changeCategories(updated);
   closeEditor(true);
 });
-$('category-cancel').addEventListener('click',()=>closeEditor(true));
+$('category-cancel').addEventListener('click',cancelEditor);
 $('bookmark-form').addEventListener('submit',event=>{
   event.preventDefault();if (!canEditBookmarks()) return;
   const url=safeUrl($('bookmark-url').value), name=$('bookmark-name').value.trim(), category=$('bookmark-category').value;
   if (!url || !name) {$('bookmark-message').textContent='Enter a name and a valid HTTP or HTTPS URL.';return;}
   if (settings.bookmarks.some(b=>b.url===url && b.url!==editingUrl)) {$('bookmark-message').textContent='That URL is already a favorite.';return;}
-  changeBookmarks([...settings.bookmarks.filter(b=>b.url!==editingUrl),{name,url,category}],editingUrl?'Favorite updated.':'Favorite added.');
+  changeBookmarks([...settings.bookmarks.filter(b=>b.url!==editingUrl),{name,url,category}]);
   closeEditor(true);
 });
-$('bookmark-cancel').addEventListener('click',()=>closeEditor(true));
+$('bookmark-cancel').addEventListener('click',cancelEditor);
 // Netscape HTML exports use H3 folder headings followed by nested DL lists.
 // Treat folder paths as categories; HTML remains inert and never enters the live DOM.
 function importBookmarkTree(root,existingCategories) {
@@ -981,7 +1046,7 @@ function syncProfileControls(){
   const available=profileMode==='local'||profileMode==='encrypted',editable=available&&!profileBusy&&!writeFailed&&!importBusy,locked=profileMode==='locked';
   $('vault-add').hidden=!available;$('vault-add').disabled=!editable;
   for(const node of $('vault-editor').querySelectorAll('input, button, select'))node.disabled=!editable;
-  $('vault-editor-close').disabled=false;
+  $('vault-editor-close').disabled=importBusy;
   for(const node of $('bookmarks').querySelectorAll('.context-edit'))node.disabled=!editable;
   $('provider').disabled=profileMode==='starting'||profileBusy;
   $('profile-actions').hidden=locked;
@@ -1115,7 +1180,7 @@ $('profile-export').addEventListener('click',()=>void requestExport());
 $('vault-download').addEventListener('click',()=>void requestExport());
 let syncing = false;
 async function syncPublished({ force = false, automatic = false } = {}) {
-  if (syncing || profileMode !== 'encrypted' || profileBusy || writeFailed || importBusy) return;
+  if (syncing || profileMode !== 'encrypted' || profileBusy || writeFailed || importBusy || $('vault-editor').open) return;
   if (force && !confirm('Replace all local bookmarks, categories, and preferences with the published encrypted profile? Unpublished local changes will be lost.')) return;
   syncing = true;
   const generation = changeCounter;
@@ -1126,7 +1191,7 @@ async function syncPublished({ force = false, automatic = false } = {}) {
     const remote = await fingerprint(envelope);
     const decoded = await decryptProfile(profileRecord.key, envelope);
     if (profileBusy || writeFailed || profileMode !== 'encrypted' || generation !== changeCounter ||
-        initialRevision !== profileRecord.revision || importBusy) return;
+        initialRevision !== profileRecord.revision || importBusy || $('vault-editor').open) return;
     const current = profileRecord;
     if (!force && current.dirty && remote !== current.exported) {
       if (remote !== current.remote) profileMessage('Published profile differs from unpublished local changes. Export your local copy or explicitly replace it.', true);
@@ -1174,7 +1239,7 @@ $('profile-lock').addEventListener('click', async () => {
   finally { setProfileBusy(false); }
 });
 function maybeAutoSync() {
-  if (document.hidden || profileMode !== 'encrypted' || profileBusy || syncing || writeFailed || importBusy) return;
+  if (document.hidden || profileMode !== 'encrypted' || profileBusy || syncing || writeFailed || importBusy || $('vault-editor').open) return;
   // Non-secret cross-tab throttle; if localStorage is disabled, sync manually.
   try {
     const previous = Number(localStorage.getItem(SYNC_CLOCK) || 0);
