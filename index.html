@@ -22,7 +22,7 @@
   }
   #ambient-canvas { display: block; width: 100%; height: 100%; }
   body::before { content: ""; position: fixed; inset: 0; z-index: 1; background: linear-gradient(180deg,rgba(0,0,0,.26),rgba(0,0,0,.53)); pointer-events: none; }
-  main, #settings, footer { position: relative; z-index: 2; }
+  main { position: relative; z-index: 2; }
   main { width: min(100% - 2rem, 720px); margin: auto; padding: 4rem 0 2rem; text-align: center; }
   h1 { font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 400; letter-spacing: -.04em; margin: 0 0 .6rem; text-shadow: 0 2px 12px #0007; }
   h2 { font-size: 1.1rem; font-weight: 600; margin: 0 0 .8rem; }
@@ -36,11 +36,27 @@
   #search-form, #bookmark-vault { width: 100%; border-radius: 1rem; background: #14212bd9; border: 1px solid #ffffff35; }
   #search-form { display: flex; gap: .5rem; padding: .5rem; margin: 2rem auto; }
   #bookmark-vault { padding: .85rem 1rem 1rem; margin: 0 auto; }
-  #bookmark-vault-heading { display: flex; align-items: center; gap: .35rem; margin: 0 0 .65rem; text-align: left; color: #c1ced8; font-size: .75rem; font-weight: 400; line-height: 1.4; }
-  #bookmark-vault-heading > span:first-child, #bookmark-vault-heading > span:nth-child(2) { flex-shrink: 0; }
-  #bookmark-vault-heading svg { display: block; width: 13px; height: 13px; }
+  .vault-header { display: flex; align-items: center; gap: .4rem; position: relative; }
+  #bookmark-vault-heading { flex: 1; min-width: 0; display: flex; align-items: center; gap: .35rem; margin: 0; text-align: left; color: #c1ced8; font-size: .75rem; font-weight: 400; line-height: 1.4; }
+  .vault-icon { display: inline-grid; place-items: center; flex: 0 0 auto; width: 32px; height: 32px; padding: 0; background: transparent; border: 1px solid transparent; border-radius: .45rem; }
+  .vault-icon:hover, .vault-icon[aria-expanded="true"] { background: #ffffff12; border-color: #ffffff25; }
+  .vault-icon svg { display: block; width: 18px; height: 18px; pointer-events: none; }
+  #vault-profile-toggle { color: #c1ced8; width: 26px; height: 30px; margin-left: -.3rem; }
+  #vault-profile-toggle svg { width: 14px; height: 14px; }
+  #vault-download { color: #D0A215; }
+  #vault-add-menu { position: absolute; right: 0; top: calc(100% + .35rem); z-index: 4; display: grid; gap: .2rem; padding: .35rem; min-width: 11rem; background: #16222b; border: 1px solid #ffffff35; border-radius: .6rem; box-shadow: 0 .5rem 1.5rem #0005; }
+  #vault-add-menu button { text-align: left; border: 0; background: transparent; padding: .5rem .65rem; font-size: .85rem; }
+  #vault-add-menu button:hover, #vault-add-menu button:focus-visible { background: #ffffff12; }
+  .vault-panel { margin-top: .9rem; border-top: 1px solid #ffffff25; padding-top: .9rem; text-align: left; }
+  .vault-panel h2 { font-size: .95rem; margin-bottom: .6rem; }
+  .vault-panel label { display: block; margin: .5rem 0; font-size: .85rem; }
+  .vault-panel input:not([type="file"]), .vault-panel select { width: 100%; margin-top: .25rem; }
+  .vault-panel button:not(.vault-icon) { font-size: .85rem; }
+  .vault-panel .actions { gap: .4rem; }
+  .vault-panel-title { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+  .vault-panel-title h2 { margin: 0; }
+  #vault-message { text-align: left; margin: .65rem 0 0; }
   #bookmarks:empty { display: none; }
-  #bookmark-vault:has(#bookmarks:empty) #bookmark-vault-heading { margin-bottom: 0; }
   #query { flex: 1; background: transparent; border-color: transparent; }
   #query::placeholder { color: #d0d8dd; }
   #search-form button { background: #334653; }
@@ -48,35 +64,25 @@
   #bookmarks { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1.45rem 1.3rem; margin: .95rem 0 .2rem; text-align: left; }
   .bookmark-category { min-width: 0; border-radius: .45rem; }
   .category-heading { display: flex; align-items: center; gap: .45rem; font-size: .92rem; font-weight: 600; margin: 0 0 .45rem; color: var(--category-color); overflow-wrap: anywhere; }
-  .category-heading svg, #category-preview svg, .category-manage svg { width: 18px; height: 18px; flex: 0 0 18px; }
+  .category-heading svg, #category-preview svg { width: 18px; height: 18px; flex: 0 0 18px; }
   .bookmark-category ul { margin: 0; padding: 0; list-style: none; }
+  .category-row, .bookmark-row { display: flex; align-items: center; gap: .25rem; min-width: 0; }
+  .category-row .category-heading { flex: 1; margin: 0; }
+  .category-row { margin-bottom: .35rem; }
+  .bookmark-row a { flex: 1; min-width: 0; }
+  .context-edit { width: 26px; height: 28px; flex-shrink: 0; opacity: .72; color: #c1ced8; }
+  .context-edit svg { width: 14px; height: 14px; }
+  @media (hover: hover) and (pointer: fine) { .context-edit { opacity: 0; } .category-row:hover .context-edit, .bookmark-row:hover .context-edit, .category-row:focus-within .context-edit, .bookmark-row:focus-within .context-edit { opacity: 1; } }
   #bookmarks a { display: block; padding: .32rem .25rem; margin-left: -.25rem; border-radius: .35rem; color: var(--ink-text); text-decoration: none; font-size: .9rem; line-height: 1.35; overflow-wrap: anywhere; }
   #bookmarks a:hover, #bookmarks a:focus-visible { color: var(--ink-paper); background: #ffffff12; }
   .bookmark-category.drop-target { outline: 1px dashed var(--category-color); outline-offset: 5px; }
   #category-preview { display: flex; align-items: center; gap: .45rem; padding: .55rem 0; font-weight: 600; }
   .category-fields { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
-  #settings select { width: 100%; margin-top: .3rem; }
-  #category-list { list-style: none; padding: 0; }
-  #category-list li { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; padding: .45rem 0; }
-  .category-manage { display: flex; align-items: center; gap: .35rem; flex: 1; min-width: 8rem; overflow-wrap: anywhere; }
-  #category-list button, #manage-list button { padding: .35rem .55rem; font-size: .82rem; }
   @media (max-width: 620px) { #bookmarks { grid-template-columns: repeat(2,minmax(0,1fr)); } }
   @media (max-width: 380px) { #bookmarks, .category-fields { grid-template-columns: 1fr; } }
-  footer { min-height: 76px; padding: 1rem 5rem 1rem 1rem; display: flex; justify-content: flex-end; align-items: flex-end; flex-wrap: wrap; gap: .8rem; }
-  #settings-toggle { position: fixed; z-index: 3; right: 1rem; bottom: 1rem; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: #263846; }
-  #settings-toggle:hover { background: #3c5261; }
-  #settings-toggle[aria-expanded="true"] { background: #0c151e; border-color: #a3bbc8; box-shadow: inset 0 2px 5px #0009; }
-  #settings-toggle svg { width: 22px; height: 22px; pointer-events: none; }
   button:disabled { cursor: not-allowed; opacity: .55; }
-  #settings { width: min(100% - 2rem, 720px); margin: 1rem auto; padding: 1.25rem; border: 1px solid #ffffff35; border-radius: 1rem; background: #16222bf5; }
-  #settings section + section { margin-top: 1.5rem; border-top: 1px solid #ffffff30; padding-top: 1.25rem; }
-  #settings label { display: block; margin: .5rem 0; }
-  #settings input:not([type="checkbox"]):not([type="file"]) { width: 100%; margin-top: .3rem; }
   .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
   .hint { font-size: .85rem; color: #d3dde3; }
-  #manage-list { padding: 0; list-style: none; }
-  #manage-list li { display: flex; align-items: center; gap: .5rem; padding: .5rem 0; }
-  #manage-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   [hidden] { display: none !important; }
   @media (max-width: 480px) {
     #search-form { flex-wrap: wrap; }
@@ -112,25 +118,27 @@
     <button id="query-submit" type="submit">Search</button>
   </form>
   <section id="bookmark-vault" aria-labelledby="bookmark-vault-heading" hidden>
-    <h2 id="bookmark-vault-heading">
-      <span id="vault-icon-closed" aria-hidden="true" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><path d="M12 15v2"/></svg></span>
-      <span id="vault-icon-open" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0"/><path d="M12 15v2"/></svg></span>
-      <span id="bookmark-vault-label">Local bookmark vault</span>
-    </h2>
+    <div class="vault-header">
+      <h2 id="bookmark-vault-heading">
+        <button id="vault-profile-toggle" class="vault-icon" type="button" aria-label="Manage profile and encryption" title="Manage profile and encryption" aria-controls="profile-panel" aria-expanded="false"><span id="vault-icon-closed" aria-hidden="true" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><path d="M12 15v2"/></svg></span><span id="vault-icon-open" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0"/><path d="M12 15v2"/></svg></span></button>
+        <span id="bookmark-vault-label">Local bookmark vault</span>
+      </h2>
+      <button id="vault-download" class="vault-icon" type="button" aria-label="Download updated encrypted profile" title="Download updated encrypted profile" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button>
+      <button id="vault-add" class="vault-icon" type="button" aria-label="Add category or bookmark" title="Add category or bookmark" aria-controls="vault-add-menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <div id="vault-add-menu" hidden>
+        <button id="add-category" type="button">New category</button>
+        <button id="add-bookmark" type="button">New bookmark</button>
+        <button id="add-import" type="button">Import bookmarks</button>
+      </div>
+    </div>
     <div id="bookmarks"></div>
-  </section>
-</main>
-<aside id="settings" aria-label="Settings" hidden>
-  <h2>Settings</h2>
-  <p id="storage-warning" class="hint" role="status" hidden>Browser storage is unavailable. Changes may be lost when you close this page.</p>
-  <section aria-label="Personal profile">
-    <h2>Personal profile</h2>
-    <p id="profile-status" class="hint" role="status">Checking local profile…</p>
-    <p class="hint">An encrypted profile contains bookmarks, categories, and preferences. Publish only the encrypted file. Keep the provisioning link in a password manager; it is the key and cannot be recovered here after setup.</p>
-    <form id="profile-name-form" hidden>
-      <label>Your name <input id="profile-name" type="text" maxlength="80" autocomplete="off" placeholder="Name used in your greeting"></label>
-      <div class="actions"><button id="profile-name-save" type="submit">Save name</button></div>
-    </form>
+    <p id="storage-warning" class="hint" role="status" hidden>Browser storage is unavailable. Changes may be lost when you close this page.</p>
+    <p id="profile-alert" class="hint" role="status" hidden></p>
+    <p id="vault-message" class="hint" role="status" hidden></p>
+    <div id="profile-panel" class="vault-panel" hidden>
+      <div class="vault-panel-title"><h2>Profile and encryption</h2><button id="profile-close" class="vault-icon" type="button" aria-label="Close profile controls">×</button></div>
+      <p id="profile-status" class="hint" role="status">Checking local profile…</p>
+      <p class="hint">Keep your provisioning link in a password manager; it contains your key. Publish only the encrypted file.</p>
     <div class="actions" id="profile-actions">
       <button id="profile-create" type="button" disabled>Create encrypted profile</button>
       <button id="profile-export" type="button" disabled>Export encrypted profile</button>
@@ -139,10 +147,10 @@
       <button id="profile-lock" type="button" disabled>Forget profile on this browser</button>
     </div>
     <div id="profile-recovery" hidden>
-      <p class="hint">This browser no longer has an unlocked profile. Restore your published profile using its saved provisioning link, or explicitly start with an empty local homepage. Local mode is not encrypted.</p>
+      <p class="hint">Restore a published profile with its saved provisioning link. Starting fresh uses unencrypted local storage.</p>
       <form id="profile-restore-form">
         <label>Provisioning link or secret key <input id="profile-restore-key" type="password" autocomplete="off" spellcheck="false" required></label>
-        <div class="actions"><button id="profile-restore" type="submit">Restore encrypted profile</button><button id="profile-start-fresh" type="button">Start fresh in local mode</button></div>
+        <div class="actions"><button id="profile-restore" type="submit">Restore encrypted profile</button><button id="profile-start-fresh" type="button" hidden>Start fresh in local mode</button></div>
       </form>
     </div>
     <div id="profile-secret-box" hidden>
@@ -151,48 +159,41 @@
       </label>
       <div class="actions"><button id="profile-reveal" type="button">Show link</button><button id="profile-hide" type="button">Clear link from page</button></div>
     </div>
+
+    </div>
+    <div id="vault-editor" class="vault-panel" hidden>
+      <div class="vault-panel-title"><h2 id="vault-editor-title">Edit vault</h2><button id="vault-editor-close" class="vault-icon" type="button" aria-label="Close editor">×</button></div>
+      <form id="category-form" hidden>
+        <label>Category name <input id="category-name" maxlength="80" required placeholder="e.g. Finance"></label>
+        <div class="category-fields">
+          <label>Icon <select id="category-icon"></select></label>
+          <label>Color <select id="category-color"></select></label>
+        </div>
+        <div id="category-preview" aria-hidden="true"></div>
+        <p id="category-message" class="hint" role="status"></p>
+        <div class="actions">
+          <button id="category-save" type="submit">Add category</button>
+          <button id="category-cancel" type="button">Cancel</button>
+          <button id="category-up" type="button" hidden>Move up</button>
+          <button id="category-down" type="button" hidden>Move down</button>
+          <button id="category-remove" type="button" hidden>Remove category</button>
+        </div>
+      </form>
+      <form id="bookmark-form" hidden>
+        <label>Name <input id="bookmark-name" maxlength="120" required></label>
+        <label>URL <input id="bookmark-url" type="url" placeholder="https://example.com" required></label>
+        <label>Category <select id="bookmark-category"></select></label>
+        <p id="bookmark-message" class="hint" role="status"></p>
+        <div class="actions">
+          <button id="bookmark-save" type="submit">Add bookmark</button>
+          <button id="bookmark-cancel" type="button">Cancel</button>
+          <button id="bookmark-remove" type="button" hidden>Remove bookmark</button>
+        </div>
+      </form>
+      <div id="import-panel" hidden><p class="hint">Import HTML bookmarks; folder paths become categories.</p><label>Bookmark file <input id="bookmark-import" type="file" accept=".html,.htm,text/html"></label><p id="import-message" class="hint" role="status"></p></div>
+    </div>
   </section>
-  <section aria-label="Manage favorites">
-    <h2>Favorites</h2>
-    <p class="hint">Organize text links into categories. Import browser bookmark folders or add links manually. All category choices are stored with your profile.</p>
-    <form id="category-form">
-      <label>Category name <input id="category-name" maxlength="80" required placeholder="e.g. Finance"></label>
-      <div class="category-fields">
-        <label>Icon <select id="category-icon"></select></label>
-        <label>Color <select id="category-color"></select></label>
-      </div>
-      <div id="category-preview" aria-hidden="true"></div>
-      <div class="actions">
-        <button id="category-save" type="submit">Add category</button>
-        <button id="category-cancel" type="button" hidden>Cancel edit</button>
-      </div>
-    </form>
-    <p id="category-message" class="hint" role="status"></p>
-    <ul id="category-list"></ul>
-    <h2>Bookmarks</h2>
-    <form id="bookmark-form">
-      <label>Name <input id="bookmark-name" maxlength="120" required></label>
-      <label>URL <input id="bookmark-url" type="url" placeholder="https://example.com" required></label>
-      <label>Category <select id="bookmark-category"></select></label>
-      <div class="actions">
-        <button id="bookmark-save" type="submit">Add favorite</button>
-        <button id="bookmark-cancel" type="button" hidden>Cancel edit</button>
-      </div>
-    </form>
-    <label>Import bookmarks <input id="bookmark-import" type="file" accept=".html,.htm,text/html"></label>
-    <p id="bookmark-message" role="status" class="hint"></p>
-    <ul id="manage-list"></ul>
-  </section>
-</aside>
-<footer>
-  <span id="profile-alert" class="hint" role="status" hidden></span>
-  <button id="settings-toggle" type="button" aria-controls="settings" aria-expanded="false" aria-label="Open settings" title="Open settings">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-      <path d="M10.2 2h3.6l.5 2.5a8 8 0 0 1 1.7.7l2.1-1.4 2.5 2.5-1.4 2.1a8 8 0 0 1 .7 1.7l2.5.5v3.6l-2.5.5a8 8 0 0 1-.7 1.7l1.4 2.1-2.5 2.5-2.1-1.4a8 8 0 0 1-1.7.7l-.5 2.5h-3.6l-.5-2.5a8 8 0 0 1-1.7-.7l-2.1 1.4-2.5-2.5 1.4-2.1a8 8 0 0 1-.7-1.7L2 14.2v-3.6l2.5-.5a8 8 0 0 1 .7-1.7L3.8 6.3l2.5-2.5 2.1 1.4a8 8 0 0 1 1.7-.7z" transform="translate(0 -.4)"/>
-      <circle cx="12" cy="12" r="3.2"/>
-    </svg>
-  </button>
-</footer>
+</main>
 <noscript>This homepage requires JavaScript for search and favorites.</noscript>
 <script>
 'use strict';
@@ -346,14 +347,10 @@ function cleanBookmarks(values, categories = [DEFAULT_CATEGORY]) {
   }
   return [...items.values()].sort((a,b) => a.name.localeCompare(b.name, undefined, { sensitivity:'base' }) || a.url.localeCompare(b.url));
 }
-function normalizeProfileName(value) {
-  return typeof value === 'string' ? Array.from(value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim()).slice(0, 80).join('') : '';
-}
 function normalizeSettings(data) {
   data = data && typeof data === 'object' ? data : {};
   const categories = cleanCategories(data.categories);
   return {
-    name: normalizeProfileName(data.name),
     provider: Object.hasOwn(providers, data.provider) ? data.provider : 'duckduckgo',
     motion: data.motion !== false,
     categories,
@@ -361,7 +358,7 @@ function normalizeSettings(data) {
   };
 }
 function loadSettings() {
-  try { return normalizeSettings(JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')); }
+  try { const raw = localStorage.getItem(STORAGE_KEY); return {...normalizeSettings(JSON.parse(raw || '{}')), localChanged: raw !== null}; }
   catch { $('storage-warning').hidden = false; return normalizeSettings({}); }
 }
 // Render the shell immediately. Personal data is hydrated only after checking the vault.
@@ -375,6 +372,7 @@ let pendingSaves = 0;
 let writeFailed = false;
 let changeCounter = 0;
 let importBusy = false;
+let localChanged = false;
 function localMarker() {
   try { return localStorage.getItem(PROFILE_MARKER) === '1'; }
   catch { return false; }
@@ -387,8 +385,10 @@ function profileMessage(message, alert = false) {
 function saveSettings() {
   changeCounter++;
   if (profileMode === 'local' && !localMarker()) {
+    localChanged = true;
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); }
     catch { $('storage-warning').hidden = false; }
+    syncExportIndicator();
     return;
   }
   if (profileMode !== 'encrypted' || !profileRecord || writeFailed) {
@@ -398,6 +398,7 @@ function saveSettings() {
   // Snapshot at mutation time; serialize asynchronous writes, never persist plaintext.
   const snapshot = packProfile(settings);
   pendingSaves++;
+  syncExportIndicator();
   saveChain = saveChain.then(async () => {
     if (writeFailed) return;
     const current = profileRecord;
@@ -408,7 +409,7 @@ function saveSettings() {
     writeFailed = true;
     profileMessage('Encrypted save failed or another tab changed the profile. Export a recovery copy before reloading.', true);
     syncProfileControls();
-  }).finally(() => { pendingSaves--; });
+  }).finally(() => { pendingSaves--; syncExportIndicator(); });
 }
 window.addEventListener('beforeunload', event => {
   if (pendingSaves || writeFailed) { event.preventDefault(); event.returnValue = ''; }
@@ -442,13 +443,9 @@ function paletteAt(hour) {
   const eased = linear * linear * (3 - 2 * linear);
   return palettes[from].map((color, i) => mixHex(color, palettes[to][i], eased));
 }
-function greetingText(hour, mode, name) {
-  const greeting = 'Good ' + periodAt(hour);
-  const personalName = mode === 'encrypted' ? normalizeProfileName(name) : '';
-  return personalName ? greeting + ', ' + personalName : greeting;
-}
+function greetingText(hour) { return 'Good ' + periodAt(hour); }
 function updateGreeting(now = new Date()) {
-  $('greeting').textContent = greetingText(now.getHours(), profileMode, settings.name);
+  $('greeting').textContent = greetingText(now.getHours());
 }
 // Draw the moving color field directly into a small Canvas 2D surface.
 // No animated CSS transforms, WebGL, remote assets, or device-pixel-ratio cost.
@@ -894,7 +891,7 @@ function packProfile(value) {
 function unpackProfile(value) {
   if (!value || ![1,2].includes(value.schema) || !Array.isArray(value.bookmarks) ||
       (value.schema===2 && !Array.isArray(value.categories))) throw Error('Invalid profile data');
-  if (value.schema===1) return normalizeSettings({name:value.name,provider:value.provider,motion:value.motion,bookmarks:value.bookmarks.map(item=>({name:item?.name,url:item?.url}))});
+  if (value.schema===1) return normalizeSettings({provider:value.provider,motion:value.motion,bookmarks:value.bookmarks.map(item=>({name:item?.name,url:item?.url}))});
   return normalizeSettings(value);
 }
 async function encryptProfile(key, snapshot) {
