@@ -27,21 +27,24 @@ function api() {
 const fixture = {
   name: 'Sample User',
   provider: 'claude', motion: false,
+  categories: [{id:'favorites',name:'Favorites',icon:'bookmark',color:'blue'},{id:'research',name:'Research',icon:'book-open',color:'cyan'}],
   bookmarks: [
-    { name: 'Alpha Example', url: 'https://alpha.example/', icon: 'data:image/png;base64,iVBORw0KGgo=' },
-    { name: 'Beta Example', url: 'https://beta.example/', icon: 'data:image/png;base64,iVBORw0KGgo=' }
+    { name: 'Alpha Example', url: 'https://alpha.example/', category:'research' },
+    { name: 'Beta Example', url: 'https://beta.example/', category:'favorites' }
   ]
 };
 test('whole inline script parses', () => { new vm.Script(script); });
-test('AES-GCM roundtrip and deduplicated icons', async () => {
+test('AES-GCM roundtrip with encrypted categories', async () => {
   const a = api();
   const key = await a.importProfileKey(webcrypto.getRandomValues(new Uint8Array(32)));
   assert.equal(key.extractable, false);
   const packed = a.packProfile(fixture);
-  assert.equal(packed.icons.length, 1);
+  assert.equal(packed.schema, 2);
+  assert.equal(packed.icons, undefined);
   const envelope = await a.encryptProfile(key, packed);
   assert.ok(!JSON.stringify(envelope).includes('alpha.example'));
   assert.ok(!JSON.stringify(envelope).includes('Sample User'));
+  assert.ok(!JSON.stringify(envelope).includes('Research'));
   const restored = await a.decryptProfile(key, envelope);
   assert.deepEqual(JSON.parse(JSON.stringify(restored)), fixture);
   const next = await a.encryptProfile(key, packed);
@@ -81,4 +84,27 @@ test('older profile without a name remains compatible', () => {
   const packed = a.packProfile(fixture);
   delete packed.name;
   assert.equal(a.unpackProfile(packed).name, '');
+});
+
+test('schema 1 migrates on decrypt without rekeying and discards image data', async () => {
+  const a=api(), key=await a.importProfileKey(webcrypto.getRandomValues(new Uint8Array(32)));
+  const legacy={schema:1,name:'Sample User',provider:'claude',motion:false,icons:['data:image/png;base64,iVBORw0KGgo='],bookmarks:[{name:'Old',url:'https://example.org/',iconId:0}]};
+  const oldEnvelope=await a.encryptProfile(key,legacy);
+  const migrated=await a.decryptProfile(key,oldEnvelope);
+  assert.equal(migrated.bookmarks[0].category,'favorites');
+  assert.equal(migrated.bookmarks[0].icon,undefined);
+  assert.equal(migrated.categories[0].name,'Favorites');
+  const packed=a.packProfile(migrated);
+  assert.equal(packed.schema,2);
+  assert.equal(packed.icons,undefined);
+  const newEnvelope=await a.encryptProfile(key,packed);
+  assert.deepEqual(JSON.parse(JSON.stringify(await a.decryptProfile(key,newEnvelope))),JSON.parse(JSON.stringify(migrated)));
+});
+test('unknown category, icon, color and duplicate URLs are normalized safely',()=>{
+  const a=api(), result=a.unpackProfile({schema:2,categories:[{id:'custom',name:'Custom',icon:'__proto__',color:'bad'}],bookmarks:[{name:'Z',url:'https://z.example',category:'missing'},{name:'A',url:'https://a.example',category:'custom'},{name:'Duplicate',url:'https://a.example',category:'missing'}]});
+  assert.equal(result.categories[0].icon,'folder');
+  assert.equal(result.categories[0].color,'blue');
+  assert.equal(result.bookmarks.length,2);
+  assert.equal(result.bookmarks[0].category,'custom');
+  assert.equal(result.bookmarks[1].category,'favorites');
 });
