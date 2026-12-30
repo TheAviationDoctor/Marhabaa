@@ -702,6 +702,7 @@ function renderBookmarks() {
           draggedBookmark = item.url;
           event.dataTransfer.effectAllowed = 'move';
           // Internal drag token only: do not export bookmark URLs to other applications.
+          event.dataTransfer.clearData();
           event.dataTransfer.setData('text/plain','Marhabaa bookmark');
         });
         link.addEventListener('dragend',()=>{draggedBookmark=null;grid.querySelectorAll('.drop-target').forEach(n=>n.classList.remove('drop-target'));});
