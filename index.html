@@ -138,7 +138,7 @@
     <div id="profile-panel" class="vault-panel" hidden>
       <div class="vault-panel-title"><h2>Profile and encryption</h2><button id="profile-close" class="vault-icon" type="button" aria-label="Close profile controls">×</button></div>
       <p id="profile-status" class="hint" role="status">Checking local profile…</p>
-      <p class="hint">Keep your provisioning link in a password manager; it contains your key. Publish only the encrypted file.</p>
+      <p class="hint">Keep your provisioning link in a password manager; it contains your key. Publish only the encrypted file. Encryption requires HTTPS or localhost. In local mode, bookmarks are stored unencrypted until you create a key.</p>
     <div class="actions" id="profile-actions">
       <button id="profile-create" type="button" disabled>Create encrypted profile</button>
       <button id="profile-export" type="button" disabled>Export encrypted profile</button>
@@ -560,7 +560,9 @@ if (document.activeElement === document.body || document.activeElement === docum
   $('query').focus({ preventScroll: true });
 }
 $('provider').addEventListener('change', () => {
-  settings.provider = $('provider').value;
+  const provider = $('provider').value;
+  if (provider===settings.provider) return;
+  settings.provider = provider;
   syncQueryControls();
   // Search is usable while locked, without writing any plaintext preferences.
   if (profileMode === 'local' || profileMode === 'encrypted') saveSettings();
@@ -610,7 +612,7 @@ function resetEditor() {
   editingUrl = null;
   $('bookmark-form').reset();
   $('bookmark-category').value = DEFAULT_CATEGORY.id;
-  $('bookmark-save').textContent = 'Add favorite';
+  $('bookmark-save').textContent = 'Add bookmark';
   $('bookmark-remove').hidden = true;
 }
 function updateCategoryPreview() {
@@ -643,14 +645,18 @@ function initCategoryControls() {
   resetCategoryEditor();
 }
 function changeBookmarks(items,message) {
-  settings.bookmarks = cleanBookmarks(items,settings.categories);
+  const next = cleanBookmarks(items,settings.categories);
+  if (JSON.stringify(next)===JSON.stringify(settings.bookmarks)) return;
+  settings.bookmarks = next;
   saveSettings();
   renderBookmarks();
   syncProfileControls();
   vaultMessage(message);
 }
 function changeCategories(items,message) {
-  settings.categories = cleanCategories(items);
+  const next = cleanCategories(items);
+  if (JSON.stringify(next)===JSON.stringify(settings.categories)) return;
+  settings.categories = next;
   settings.bookmarks = cleanBookmarks(settings.bookmarks,settings.categories);
   saveSettings();
   renderBookmarks();
@@ -817,9 +823,11 @@ $('bookmark-import').addEventListener('change',async event=>{
     template.innerHTML=await file.text();
     const imported=importBookmarkTree(template.content,settings.categories);
     const before=settings.bookmarks.length;
-    settings.categories=cleanCategories(imported.categories);
-    settings.bookmarks=cleanBookmarks([...settings.bookmarks,...imported.bookmarks],settings.categories);
-    saveSettings();resetEditor();resetCategoryEditor();
+    const categories=cleanCategories(imported.categories);
+    const bookmarks=cleanBookmarks([...settings.bookmarks,...imported.bookmarks],categories);
+    if (JSON.stringify(categories)!==JSON.stringify(settings.categories)||JSON.stringify(bookmarks)!==JSON.stringify(settings.bookmarks)) {
+      settings.categories=categories;settings.bookmarks=bookmarks;saveSettings();
+    }
     vaultMessage('Imported '+(settings.bookmarks.length-before)+' new bookmarks.');
     closeEditor(true);
   } catch(error) {$('import-message').textContent=error.message||'Unable to import bookmarks.';}
@@ -978,6 +986,10 @@ function syncProfileControls(){
   $('profile-restore-key').disabled=profileBusy||importBusy;
   $('profile-restore').disabled=profileBusy||importBusy||!globalThis.crypto?.subtle||!isProfileOrigin();
   $('profile-start-fresh').hidden=!locked;$('profile-start-fresh').disabled=!locked||profileBusy||!profileDB;
+  $('profile-create').hidden=profileMode!=='local';
+  $('profile-sync').hidden=profileMode!=='encrypted';
+  $('profile-replace').hidden=profileMode!=='encrypted';
+  $('profile-lock').hidden=profileMode!=='encrypted';
   $('profile-create').disabled=profileMode!=='local'||!profileDB||!globalThis.crypto?.subtle||!isProfileOrigin()||profileBusy||importBusy;
   $('profile-export').disabled=!available||profileBusy||importBusy||(profileMode==='local'&&(!profileDB||!globalThis.crypto?.subtle||!isProfileOrigin()));
   $('profile-sync').disabled=profileMode!=='encrypted'||profileBusy||writeFailed||importBusy;
@@ -1078,10 +1090,11 @@ async function exportEncryptedProfile() {
     // In case of a failed save, allow a ciphertext-only recovery download.
     // Re-encode on explicit export to remove any legacy icon data; never rewrite on startup.
     const envelope = await encryptProfile(current.key, packProfile(settings));
-    if (!writeFailed) await commitProfile({ ...current, envelope, dirty: true, exported: await fingerprint(envelope) }, current.revision);
     saveDownload('personal.enc', JSON.stringify(envelope));
+    if (!writeFailed) await commitProfile({ ...current, envelope, dirty: true, exported: await fingerprint(envelope) }, current.revision);
+    vaultMessage('Encrypted file download requested. Publish personal.enc to synchronize other browsers.');
     profileMessage(writeFailed ? 'Recovery export created; local saves are still blocked. Keep this encrypted file safe.' : 'Encrypted export created. Publish it as profiles/personal.enc; keep the key separate.', writeFailed);
-  } catch { profileMessage('Encrypted export failed. No plaintext file was created.', true); }
+  } catch { profileMessage('Encrypted export or local tracking failed. Retry the export; no plaintext file was created.', true); }
   finally { setProfileBusy(false); }
 }
 async function requestExport() {
