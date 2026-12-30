@@ -17,7 +17,7 @@ function harness() {
     "function $(id){if(!elements.has(id))elements.set(id,node());return elements.get(id)}",
     "const favorites=node(), fields=[node(),node()]; favorites.querySelectorAll=()=>fields;",
     "const document={querySelector:()=>favorites};",
-    "let profileMode='encrypted',profileBusy=false,writeFailed=false,profileDB={},profileRecord={revision:'old'},syncing=false,saveChain=Promise.resolve();",
+    "let profileMode='encrypted',profileBusy=false,writeFailed=false,profileDB={},profileRecord={revision:'old'},syncing=false,importBusy=false,saveChain=Promise.resolve();",
     "let vault={revision:'old'},marked=true,hydrated=false,notified=false;",
     "const globalThis={crypto:{subtle:{}}};",
     "const STORAGE_KEY='settings',PROFILE_MARKER='marker';",
