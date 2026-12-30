@@ -737,7 +737,7 @@ function closeEditor(focus=false) {
   const previous=editorReturnFocus;
   editorReturnFocus=null;
   if(focus&&wasOpen) {
-    const target=previous?.isConnected&&!previous.disabled&&previous.getClientRects().length?previous:$('vault-add');
+    const target=previous?.isConnected&&previous.tagName==='BUTTON'&&!previous.disabled&&previous.getClientRects().length?previous:$('vault-add');
     if(!target.hidden&&!target.disabled) target.focus({preventScroll:true});
   }
 }
@@ -1239,7 +1239,7 @@ $('profile-lock').addEventListener('click', async () => {
   finally { setProfileBusy(false); }
 });
 function maybeAutoSync() {
-  if (document.hidden || profileMode !== 'encrypted' || profileBusy || syncing || writeFailed || importBusy) return;
+  if (document.hidden || profileMode !== 'encrypted' || profileBusy || syncing || writeFailed || importBusy || $('vault-editor').open) return;
   // Non-secret cross-tab throttle; if localStorage is disabled, sync manually.
   try {
     const previous = Number(localStorage.getItem(SYNC_CLOCK) || 0);
