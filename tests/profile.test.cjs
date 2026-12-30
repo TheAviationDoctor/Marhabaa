@@ -25,7 +25,6 @@ function api() {
   return context.api;
 }
 const fixture = {
-  name: 'Sample User',
   provider: 'claude', motion: false,
   categories: [{id:'favorites',name:'Favorites',icon:'bookmark',color:'blue'},{id:'research',name:'Research',icon:'book-open',color:'cyan'}],
   bookmarks: [
@@ -43,7 +42,7 @@ test('AES-GCM roundtrip with encrypted categories', async () => {
   assert.equal(packed.icons, undefined);
   const envelope = await a.encryptProfile(key, packed);
   assert.ok(!JSON.stringify(envelope).includes('alpha.example'));
-  assert.ok(!JSON.stringify(envelope).includes('Sample User'));
+  assert.equal(packed.name, undefined);
   assert.ok(!JSON.stringify(envelope).includes('Research'));
   const restored = await a.decryptProfile(key, envelope);
   assert.deepEqual(JSON.parse(JSON.stringify(restored)), fixture);
@@ -79,11 +78,10 @@ test('rejects unsafe URLs and remote icons from authenticated data', () => {
   assert.equal(result.bookmarks[0].icon, undefined);
 });
 
-test('older profile without a name remains compatible', () => {
-  const a = api();
-  const packed = a.packProfile(fixture);
-  delete packed.name;
-  assert.equal(a.unpackProfile(packed).name, '');
+test('legacy greeting names are discarded from decrypted and re-exported profiles', () => {
+  const a=api(), packed={...a.packProfile(fixture),name:'Sample User'};
+  assert.equal(a.unpackProfile(packed).name,undefined);
+  assert.equal(a.packProfile(packed).name,undefined);
 });
 
 test('schema 1 migrates on decrypt without rekeying and discards image data', async () => {
@@ -94,6 +92,7 @@ test('schema 1 migrates on decrypt without rekeying and discards image data', as
   assert.equal(migrated.bookmarks[0].category,'favorites');
   assert.equal(migrated.bookmarks[0].icon,undefined);
   assert.equal(migrated.categories[0].name,'Favorites');
+  assert.equal(migrated.name,undefined);
   const packed=a.packProfile(migrated);
   assert.equal(packed.schema,2);
   assert.equal(packed.icons,undefined);
