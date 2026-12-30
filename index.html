@@ -37,7 +37,7 @@
   #search-form { display: flex; gap: .5rem; padding: .5rem; margin: 2rem auto; }
   #bookmark-vault { padding: .85rem 1rem 1rem; margin: 0 auto; }
   #bookmark-vault-heading { display: flex; align-items: center; gap: .35rem; margin: 0 0 .65rem; text-align: left; color: #c1ced8; font-size: .75rem; font-weight: 400; line-height: 1.4; }
-  #bookmark-vault-heading > span { flex-shrink: 0; }
+  #bookmark-vault-heading > span:first-child, #bookmark-vault-heading > span:nth-child(2) { flex-shrink: 0; }
   #bookmark-vault-heading svg { display: block; width: 13px; height: 13px; }
   #bookmarks:empty { display: none; }
   #bookmark-vault:has(#bookmarks:empty) #bookmark-vault-heading { margin-bottom: 0; }
@@ -640,7 +640,7 @@ function renderBookmarks() {
         if (!draggedBookmark || !canEditBookmarks()) return;
         event.preventDefault();event.dataTransfer.dropEffect='move';section.classList.add('drop-target');
       });
-      section.addEventListener('dragleave',event=>{if (!section.contains(event.relatedTarget)) section.classList.remove('drop-target');});
+      section.addEventListener('dragleave',event=>{if (!event.relatedTarget || !section.contains(event.relatedTarget)) section.classList.remove('drop-target');});
       section.addEventListener('drop',event=>{
         if (!draggedBookmark) return;
         event.preventDefault();const url=draggedBookmark;draggedBookmark=null;section.classList.remove('drop-target');moveBookmark(url,category.id);
@@ -910,6 +910,8 @@ function hydrateProfile(value) {
   resetEditor();
   resetCategoryEditor();
   draggedBookmark = null;
+  $('category-message').textContent = '';
+  $('bookmark-message').textContent = '';
   $('provider').value = settings.provider;
   syncQueryControls();
   syncMotion();
@@ -1039,7 +1041,7 @@ $('profile-export').addEventListener('click', async () => {
     await saveChain;
     const current = profileRecord;
     // In case of a failed save, allow a ciphertext-only recovery download.
-    // Always export schema 2, even if the cached envelope predates categories.
+    // Re-encode on explicit export to remove any legacy icon data; never rewrite on startup.
     const envelope = await encryptProfile(current.key, packProfile(settings));
     if (!writeFailed) await commitProfile({ ...current, envelope, dirty: true, exported: await fingerprint(envelope) }, current.revision);
     saveDownload('personal.enc', JSON.stringify(envelope));
@@ -1050,7 +1052,7 @@ $('profile-export').addEventListener('click', async () => {
 let syncing = false;
 async function syncPublished({ force = false, automatic = false } = {}) {
   if (syncing || profileMode !== 'encrypted' || profileBusy || writeFailed || importBusy) return;
-  if (force && !confirm('Replace all local bookmarks, icons, and preferences with the published encrypted profile? Unpublished local changes will be lost.')) return;
+  if (force && !confirm('Replace all local bookmarks, categories, and preferences with the published encrypted profile? Unpublished local changes will be lost.')) return;
   syncing = true;
   const generation = changeCounter;
   try {
