@@ -22,7 +22,7 @@
   }
   #ambient-canvas { display: block; width: 100%; height: 100%; }
   body::before { content: ""; position: fixed; inset: 0; z-index: 1; background: linear-gradient(180deg,rgba(0,0,0,.26),rgba(0,0,0,.53)); pointer-events: none; }
-  main, #settings, footer { position: relative; z-index: 2; }
+  main { position: relative; z-index: 2; }
   main { width: min(100% - 2rem, 720px); margin: auto; padding: 4rem 0 2rem; text-align: center; }
   h1 { font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 400; letter-spacing: -.04em; margin: 0 0 .6rem; text-shadow: 0 2px 12px #0007; }
   h2 { font-size: 1.1rem; font-weight: 600; margin: 0 0 .8rem; }
@@ -36,11 +36,27 @@
   #search-form, #bookmark-vault { width: 100%; border-radius: 1rem; background: #14212bd9; border: 1px solid #ffffff35; }
   #search-form { display: flex; gap: .5rem; padding: .5rem; margin: 2rem auto; }
   #bookmark-vault { padding: .85rem 1rem 1rem; margin: 0 auto; }
-  #bookmark-vault-heading { display: flex; align-items: center; gap: .35rem; margin: 0 0 .65rem; text-align: left; color: #c1ced8; font-size: .75rem; font-weight: 400; line-height: 1.4; }
-  #bookmark-vault-heading > span:first-child, #bookmark-vault-heading > span:nth-child(2) { flex-shrink: 0; }
-  #bookmark-vault-heading svg { display: block; width: 13px; height: 13px; }
+  .vault-header { display: flex; align-items: center; gap: .4rem; position: relative; }
+  #bookmark-vault-heading { flex: 1; min-width: 0; display: flex; align-items: center; gap: .35rem; margin: 0; text-align: left; color: #c1ced8; font-size: .75rem; font-weight: 400; line-height: 1.4; }
+  .vault-icon { display: inline-grid; place-items: center; flex: 0 0 auto; width: 32px; height: 32px; padding: 0; background: transparent; border: 1px solid transparent; border-radius: .45rem; }
+  .vault-icon:hover, .vault-icon[aria-expanded="true"] { background: #ffffff12; border-color: #ffffff25; }
+  .vault-icon svg { display: block; width: 18px; height: 18px; pointer-events: none; }
+  #vault-profile-toggle { color: #c1ced8; width: 26px; height: 30px; margin-left: -.3rem; }
+  #vault-profile-toggle svg { width: 14px; height: 14px; }
+  #vault-download { color: #D0A215; }
+  #vault-add-menu { position: absolute; right: 0; top: calc(100% + .35rem); z-index: 4; display: grid; gap: .2rem; padding: .35rem; min-width: 11rem; background: #16222b; border: 1px solid #ffffff35; border-radius: .6rem; box-shadow: 0 .5rem 1.5rem #0005; }
+  #vault-add-menu button { text-align: left; border: 0; background: transparent; padding: .5rem .65rem; font-size: .85rem; }
+  #vault-add-menu button:hover, #vault-add-menu button:focus-visible { background: #ffffff12; }
+  .vault-panel { margin-top: .9rem; border-top: 1px solid #ffffff25; padding-top: .9rem; text-align: left; }
+  .vault-panel h2 { font-size: .95rem; margin-bottom: .6rem; }
+  .vault-panel label { display: block; margin: .5rem 0; font-size: .85rem; }
+  .vault-panel input:not([type="file"]), .vault-panel select { width: 100%; margin-top: .25rem; }
+  .vault-panel button:not(.vault-icon) { font-size: .85rem; }
+  .vault-panel .actions { gap: .4rem; }
+  .vault-panel-title { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+  .vault-panel-title h2 { margin: 0; }
+  #vault-message { text-align: left; margin: .65rem 0 0; }
   #bookmarks:empty { display: none; }
-  #bookmark-vault:has(#bookmarks:empty) #bookmark-vault-heading { margin-bottom: 0; }
   #query { flex: 1; background: transparent; border-color: transparent; }
   #query::placeholder { color: #d0d8dd; }
   #search-form button { background: #334653; }
@@ -48,35 +64,25 @@
   #bookmarks { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1.45rem 1.3rem; margin: .95rem 0 .2rem; text-align: left; }
   .bookmark-category { min-width: 0; border-radius: .45rem; }
   .category-heading { display: flex; align-items: center; gap: .45rem; font-size: .92rem; font-weight: 600; margin: 0 0 .45rem; color: var(--category-color); overflow-wrap: anywhere; }
-  .category-heading svg, #category-preview svg, .category-manage svg { width: 18px; height: 18px; flex: 0 0 18px; }
+  .category-heading svg, #category-preview svg { width: 18px; height: 18px; flex: 0 0 18px; }
   .bookmark-category ul { margin: 0; padding: 0; list-style: none; }
+  .category-row, .bookmark-row { display: flex; align-items: center; gap: .25rem; min-width: 0; }
+  .category-row .category-heading { flex: 1; margin: 0; }
+  .category-row { margin-bottom: .35rem; }
+  .bookmark-row a { flex: 1; min-width: 0; }
+  .context-edit { width: 26px; height: 28px; flex-shrink: 0; opacity: .72; color: #c1ced8; }
+  .context-edit svg { width: 14px; height: 14px; }
+  @media (hover: hover) and (pointer: fine) { .context-edit { opacity: 0; } .category-row:hover .context-edit, .bookmark-row:hover .context-edit, .category-row:focus-within .context-edit, .bookmark-row:focus-within .context-edit { opacity: 1; } }
   #bookmarks a { display: block; padding: .32rem .25rem; margin-left: -.25rem; border-radius: .35rem; color: var(--ink-text); text-decoration: none; font-size: .9rem; line-height: 1.35; overflow-wrap: anywhere; }
   #bookmarks a:hover, #bookmarks a:focus-visible { color: var(--ink-paper); background: #ffffff12; }
   .bookmark-category.drop-target { outline: 1px dashed var(--category-color); outline-offset: 5px; }
   #category-preview { display: flex; align-items: center; gap: .45rem; padding: .55rem 0; font-weight: 600; }
   .category-fields { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
-  #settings select { width: 100%; margin-top: .3rem; }
-  #category-list { list-style: none; padding: 0; }
-  #category-list li { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; padding: .45rem 0; }
-  .category-manage { display: flex; align-items: center; gap: .35rem; flex: 1; min-width: 8rem; overflow-wrap: anywhere; }
-  #category-list button, #manage-list button { padding: .35rem .55rem; font-size: .82rem; }
   @media (max-width: 620px) { #bookmarks { grid-template-columns: repeat(2,minmax(0,1fr)); } }
   @media (max-width: 380px) { #bookmarks, .category-fields { grid-template-columns: 1fr; } }
-  footer { min-height: 76px; padding: 1rem 5rem 1rem 1rem; display: flex; justify-content: flex-end; align-items: flex-end; flex-wrap: wrap; gap: .8rem; }
-  #settings-toggle { position: fixed; z-index: 3; right: 1rem; bottom: 1rem; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: #263846; }
-  #settings-toggle:hover { background: #3c5261; }
-  #settings-toggle[aria-expanded="true"] { background: #0c151e; border-color: #a3bbc8; box-shadow: inset 0 2px 5px #0009; }
-  #settings-toggle svg { width: 22px; height: 22px; pointer-events: none; }
   button:disabled { cursor: not-allowed; opacity: .55; }
-  #settings { width: min(100% - 2rem, 720px); margin: 1rem auto; padding: 1.25rem; border: 1px solid #ffffff35; border-radius: 1rem; background: #16222bf5; }
-  #settings section + section { margin-top: 1.5rem; border-top: 1px solid #ffffff30; padding-top: 1.25rem; }
-  #settings label { display: block; margin: .5rem 0; }
-  #settings input:not([type="checkbox"]):not([type="file"]) { width: 100%; margin-top: .3rem; }
   .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
   .hint { font-size: .85rem; color: #d3dde3; }
-  #manage-list { padding: 0; list-style: none; }
-  #manage-list li { display: flex; align-items: center; gap: .5rem; padding: .5rem 0; }
-  #manage-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   [hidden] { display: none !important; }
   @media (max-width: 480px) {
     #search-form { flex-wrap: wrap; }
@@ -112,25 +118,27 @@
     <button id="query-submit" type="submit">Search</button>
   </form>
   <section id="bookmark-vault" aria-labelledby="bookmark-vault-heading" hidden>
-    <h2 id="bookmark-vault-heading">
-      <span id="vault-icon-closed" aria-hidden="true" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><path d="M12 15v2"/></svg></span>
-      <span id="vault-icon-open" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0"/><path d="M12 15v2"/></svg></span>
-      <span id="bookmark-vault-label">Local bookmark vault</span>
-    </h2>
+    <div class="vault-header">
+      <h2 id="bookmark-vault-heading">
+        <button id="vault-profile-toggle" class="vault-icon" type="button" aria-label="Manage profile and encryption" title="Manage profile and encryption" aria-controls="profile-panel" aria-expanded="false"><span id="vault-icon-closed" aria-hidden="true" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><path d="M12 15v2"/></svg></span><span id="vault-icon-open" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0"/><path d="M12 15v2"/></svg></span></button>
+        <span id="bookmark-vault-label">Local bookmark vault</span>
+      </h2>
+      <button id="vault-download" class="vault-icon" type="button" aria-label="Download updated encrypted profile" title="Download updated encrypted profile" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button>
+      <button id="vault-add" class="vault-icon" type="button" aria-label="Add category or bookmark" title="Add category or bookmark" aria-controls="vault-add-menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <div id="vault-add-menu" hidden>
+        <button id="add-category" type="button">New category</button>
+        <button id="add-bookmark" type="button">New bookmark</button>
+        <button id="add-import" type="button">Import bookmarks</button>
+      </div>
+    </div>
     <div id="bookmarks"></div>
-  </section>
-</main>
-<aside id="settings" aria-label="Settings" hidden>
-  <h2>Settings</h2>
-  <p id="storage-warning" class="hint" role="status" hidden>Browser storage is unavailable. Changes may be lost when you close this page.</p>
-  <section aria-label="Personal profile">
-    <h2>Personal profile</h2>
-    <p id="profile-status" class="hint" role="status">Checking local profile…</p>
-    <p class="hint">An encrypted profile contains bookmarks, categories, and preferences. Publish only the encrypted file. Keep the provisioning link in a password manager; it is the key and cannot be recovered here after setup.</p>
-    <form id="profile-name-form" hidden>
-      <label>Your name <input id="profile-name" type="text" maxlength="80" autocomplete="off" placeholder="Name used in your greeting"></label>
-      <div class="actions"><button id="profile-name-save" type="submit">Save name</button></div>
-    </form>
+    <p id="storage-warning" class="hint" role="status" hidden>Browser storage is unavailable. Changes may be lost when you close this page.</p>
+    <p id="profile-alert" class="hint" role="status" hidden></p>
+    <p id="vault-message" class="hint" role="status" hidden></p>
+    <div id="profile-panel" class="vault-panel" hidden>
+      <div class="vault-panel-title"><h2>Profile and encryption</h2><button id="profile-close" class="vault-icon" type="button" aria-label="Close profile controls">×</button></div>
+      <p id="profile-status" class="hint" role="status">Checking local profile…</p>
+      <p class="hint">Keep your provisioning link in a password manager; it contains your key. Publish only the encrypted file. Encryption requires HTTPS or localhost. In local mode, bookmarks are stored unencrypted until you create a key.</p>
     <div class="actions" id="profile-actions">
       <button id="profile-create" type="button" disabled>Create encrypted profile</button>
       <button id="profile-export" type="button" disabled>Export encrypted profile</button>
@@ -139,10 +147,10 @@
       <button id="profile-lock" type="button" disabled>Forget profile on this browser</button>
     </div>
     <div id="profile-recovery" hidden>
-      <p class="hint">This browser no longer has an unlocked profile. Restore your published profile using its saved provisioning link, or explicitly start with an empty local homepage. Local mode is not encrypted.</p>
+      <p class="hint">Restore a published profile with its saved provisioning link. Starting fresh uses unencrypted local storage.</p>
       <form id="profile-restore-form">
         <label>Provisioning link or secret key <input id="profile-restore-key" type="password" autocomplete="off" spellcheck="false" required></label>
-        <div class="actions"><button id="profile-restore" type="submit">Restore encrypted profile</button><button id="profile-start-fresh" type="button">Start fresh in local mode</button></div>
+        <div class="actions"><button id="profile-restore" type="submit">Restore encrypted profile</button><button id="profile-start-fresh" type="button" hidden>Start fresh in local mode</button></div>
       </form>
     </div>
     <div id="profile-secret-box" hidden>
@@ -151,48 +159,41 @@
       </label>
       <div class="actions"><button id="profile-reveal" type="button">Show link</button><button id="profile-hide" type="button">Clear link from page</button></div>
     </div>
+
+    </div>
+    <div id="vault-editor" class="vault-panel" hidden>
+      <div class="vault-panel-title"><h2 id="vault-editor-title">Edit vault</h2><button id="vault-editor-close" class="vault-icon" type="button" aria-label="Close editor">×</button></div>
+      <form id="category-form" hidden>
+        <label>Category name <input id="category-name" maxlength="80" required placeholder="e.g. Finance"></label>
+        <div class="category-fields">
+          <label>Icon <select id="category-icon"></select></label>
+          <label>Color <select id="category-color"></select></label>
+        </div>
+        <div id="category-preview" aria-hidden="true"></div>
+        <p id="category-message" class="hint" role="status"></p>
+        <div class="actions">
+          <button id="category-save" type="submit">Add category</button>
+          <button id="category-cancel" type="button">Cancel</button>
+          <button id="category-up" type="button" hidden>Move up</button>
+          <button id="category-down" type="button" hidden>Move down</button>
+          <button id="category-remove" type="button" hidden>Remove category</button>
+        </div>
+      </form>
+      <form id="bookmark-form" hidden>
+        <label>Name <input id="bookmark-name" maxlength="120" required></label>
+        <label>URL <input id="bookmark-url" type="url" placeholder="https://example.com" required></label>
+        <label>Category <select id="bookmark-category"></select></label>
+        <p id="bookmark-message" class="hint" role="status"></p>
+        <div class="actions">
+          <button id="bookmark-save" type="submit">Add bookmark</button>
+          <button id="bookmark-cancel" type="button">Cancel</button>
+          <button id="bookmark-remove" type="button" hidden>Remove bookmark</button>
+        </div>
+      </form>
+      <div id="import-panel" hidden><p class="hint">Import HTML bookmarks; folder paths become categories.</p><label>Bookmark file <input id="bookmark-import" type="file" accept=".html,.htm,text/html"></label><p id="import-message" class="hint" role="status"></p></div>
+    </div>
   </section>
-  <section aria-label="Manage favorites">
-    <h2>Favorites</h2>
-    <p class="hint">Organize text links into categories. Import browser bookmark folders or add links manually. All category choices are stored with your profile.</p>
-    <form id="category-form">
-      <label>Category name <input id="category-name" maxlength="80" required placeholder="e.g. Finance"></label>
-      <div class="category-fields">
-        <label>Icon <select id="category-icon"></select></label>
-        <label>Color <select id="category-color"></select></label>
-      </div>
-      <div id="category-preview" aria-hidden="true"></div>
-      <div class="actions">
-        <button id="category-save" type="submit">Add category</button>
-        <button id="category-cancel" type="button" hidden>Cancel edit</button>
-      </div>
-    </form>
-    <p id="category-message" class="hint" role="status"></p>
-    <ul id="category-list"></ul>
-    <h2>Bookmarks</h2>
-    <form id="bookmark-form">
-      <label>Name <input id="bookmark-name" maxlength="120" required></label>
-      <label>URL <input id="bookmark-url" type="url" placeholder="https://example.com" required></label>
-      <label>Category <select id="bookmark-category"></select></label>
-      <div class="actions">
-        <button id="bookmark-save" type="submit">Add favorite</button>
-        <button id="bookmark-cancel" type="button" hidden>Cancel edit</button>
-      </div>
-    </form>
-    <label>Import bookmarks <input id="bookmark-import" type="file" accept=".html,.htm,text/html"></label>
-    <p id="bookmark-message" role="status" class="hint"></p>
-    <ul id="manage-list"></ul>
-  </section>
-</aside>
-<footer>
-  <span id="profile-alert" class="hint" role="status" hidden></span>
-  <button id="settings-toggle" type="button" aria-controls="settings" aria-expanded="false" aria-label="Open settings" title="Open settings">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-      <path d="M10.2 2h3.6l.5 2.5a8 8 0 0 1 1.7.7l2.1-1.4 2.5 2.5-1.4 2.1a8 8 0 0 1 .7 1.7l2.5.5v3.6l-2.5.5a8 8 0 0 1-.7 1.7l1.4 2.1-2.5 2.5-2.1-1.4a8 8 0 0 1-1.7.7l-.5 2.5h-3.6l-.5-2.5a8 8 0 0 1-1.7-.7l-2.1 1.4-2.5-2.5 1.4-2.1a8 8 0 0 1-.7-1.7L2 14.2v-3.6l2.5-.5a8 8 0 0 1 .7-1.7L3.8 6.3l2.5-2.5 2.1 1.4a8 8 0 0 1 1.7-.7z" transform="translate(0 -.4)"/>
-      <circle cx="12" cy="12" r="3.2"/>
-    </svg>
-  </button>
-</footer>
+</main>
 <noscript>This homepage requires JavaScript for search and favorites.</noscript>
 <script>
 'use strict';
@@ -346,14 +347,10 @@ function cleanBookmarks(values, categories = [DEFAULT_CATEGORY]) {
   }
   return [...items.values()].sort((a,b) => a.name.localeCompare(b.name, undefined, { sensitivity:'base' }) || a.url.localeCompare(b.url));
 }
-function normalizeProfileName(value) {
-  return typeof value === 'string' ? Array.from(value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim()).slice(0, 80).join('') : '';
-}
 function normalizeSettings(data) {
   data = data && typeof data === 'object' ? data : {};
   const categories = cleanCategories(data.categories);
   return {
-    name: normalizeProfileName(data.name),
     provider: Object.hasOwn(providers, data.provider) ? data.provider : 'duckduckgo',
     motion: data.motion !== false,
     categories,
@@ -361,7 +358,7 @@ function normalizeSettings(data) {
   };
 }
 function loadSettings() {
-  try { return normalizeSettings(JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')); }
+  try { const raw = localStorage.getItem(STORAGE_KEY); return {...normalizeSettings(JSON.parse(raw || '{}')), localChanged: raw !== null}; }
   catch { $('storage-warning').hidden = false; return normalizeSettings({}); }
 }
 // Render the shell immediately. Personal data is hydrated only after checking the vault.
@@ -375,6 +372,7 @@ let pendingSaves = 0;
 let writeFailed = false;
 let changeCounter = 0;
 let importBusy = false;
+let localChanged = false;
 function localMarker() {
   try { return localStorage.getItem(PROFILE_MARKER) === '1'; }
   catch { return false; }
@@ -387,8 +385,10 @@ function profileMessage(message, alert = false) {
 function saveSettings() {
   changeCounter++;
   if (profileMode === 'local' && !localMarker()) {
+    localChanged = true;
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); }
     catch { $('storage-warning').hidden = false; }
+    syncExportIndicator();
     return;
   }
   if (profileMode !== 'encrypted' || !profileRecord || writeFailed) {
@@ -398,6 +398,7 @@ function saveSettings() {
   // Snapshot at mutation time; serialize asynchronous writes, never persist plaintext.
   const snapshot = packProfile(settings);
   pendingSaves++;
+  syncExportIndicator();
   saveChain = saveChain.then(async () => {
     if (writeFailed) return;
     const current = profileRecord;
@@ -408,7 +409,7 @@ function saveSettings() {
     writeFailed = true;
     profileMessage('Encrypted save failed or another tab changed the profile. Export a recovery copy before reloading.', true);
     syncProfileControls();
-  }).finally(() => { pendingSaves--; });
+  }).finally(() => { pendingSaves--; syncExportIndicator(); });
 }
 window.addEventListener('beforeunload', event => {
   if (pendingSaves || writeFailed) { event.preventDefault(); event.returnValue = ''; }
@@ -442,13 +443,9 @@ function paletteAt(hour) {
   const eased = linear * linear * (3 - 2 * linear);
   return palettes[from].map((color, i) => mixHex(color, palettes[to][i], eased));
 }
-function greetingText(hour, mode, name) {
-  const greeting = 'Good ' + periodAt(hour);
-  const personalName = mode === 'encrypted' ? normalizeProfileName(name) : '';
-  return personalName ? greeting + ', ' + personalName : greeting;
-}
+function greetingText(hour) { return 'Good ' + periodAt(hour); }
 function updateGreeting(now = new Date()) {
-  $('greeting').textContent = greetingText(now.getHours(), profileMode, settings.name);
+  $('greeting').textContent = greetingText(now.getHours());
 }
 // Draw the moving color field directly into a small Canvas 2D surface.
 // No animated CSS transforms, WebGL, remote assets, or device-pixel-ratio cost.
@@ -563,7 +560,9 @@ if (document.activeElement === document.body || document.activeElement === docum
   $('query').focus({ preventScroll: true });
 }
 $('provider').addEventListener('change', () => {
-  settings.provider = $('provider').value;
+  const provider = $('provider').value;
+  if (provider===settings.provider) return;
+  settings.provider = provider;
   syncQueryControls();
   // Search is usable while locked, without writing any plaintext preferences.
   if (profileMode === 'local' || profileMode === 'encrypted') saveSettings();
@@ -613,8 +612,8 @@ function resetEditor() {
   editingUrl = null;
   $('bookmark-form').reset();
   $('bookmark-category').value = DEFAULT_CATEGORY.id;
-  $('bookmark-save').textContent = 'Add favorite';
-  $('bookmark-cancel').hidden = true;
+  $('bookmark-save').textContent = 'Add bookmark';
+  $('bookmark-remove').hidden = true;
 }
 function updateCategoryPreview() {
   const icon = $('category-icon').value;
@@ -627,7 +626,9 @@ function resetCategoryEditor() {
   $('category-icon').value = 'folder';
   $('category-color').value = 'blue';
   $('category-save').textContent = 'Add category';
-  $('category-cancel').hidden = true;
+  $('category-up').hidden = true;
+  $('category-down').hidden = true;
+  $('category-remove').hidden = true;
   updateCategoryPreview();
 }
 function initCategoryControls() {
@@ -644,126 +645,113 @@ function initCategoryControls() {
   resetCategoryEditor();
 }
 function changeBookmarks(items,message) {
-  settings.bookmarks = cleanBookmarks(items,settings.categories);
+  const next = cleanBookmarks(items,settings.categories);
+  if (JSON.stringify(next)===JSON.stringify(settings.bookmarks)) return;
+  settings.bookmarks = next;
   saveSettings();
   renderBookmarks();
   syncProfileControls();
-  $('bookmark-message').textContent = message;
+  vaultMessage(message);
 }
 function changeCategories(items,message) {
-  settings.categories = cleanCategories(items);
+  const next = cleanCategories(items);
+  if (JSON.stringify(next)===JSON.stringify(settings.categories)) return;
+  settings.categories = next;
   settings.bookmarks = cleanBookmarks(settings.bookmarks,settings.categories);
   saveSettings();
   renderBookmarks();
   syncProfileControls();
-  $('category-message').textContent = message;
+  vaultMessage(message);
 }
 function moveBookmark(url,category) {
   if (!canEditBookmarks() || !settings.categories.some(c=>c.id===category)) return;
   const item = settings.bookmarks.find(b=>b.url===url);
   if (!item || item.category===category) return;
-  if (editingUrl===url) resetEditor();
+  if (editingUrl===url) closeEditor();
   changeBookmarks(settings.bookmarks.map(b=>b.url===url?{...b,category}:b),'Favorite moved.');
 }
-function buttonFor(label, action, description = label) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.textContent = label;
-  button.setAttribute('aria-label',description);
-  button.addEventListener('click',action);
-  return button;
+function setAddMenu(open) {
+  open=Boolean(open&&canEditBookmarks());
+  $('vault-add-menu').hidden=!open;
+  $('vault-add').setAttribute('aria-expanded',String(open));
 }
-function renderBookmarks() {
-  const grid = $('bookmarks'), list = $('manage-list'), categoryList = $('category-list');
-  grid.replaceChildren();
-  list.replaceChildren();
-  categoryList.replaceChildren();
-  const groups = new Map(settings.categories.map(c=>[c.id,[]]));
-  for (const item of settings.bookmarks) groups.get(item.category)?.push(item);
-  const managing = !$('settings').hidden;
-  for (const category of settings.categories) {
-    const items = groups.get(category.id);
-    // Hide empty categories on the landing page; when Settings is open they are drop targets.
-    if (items.length || (managing && canEditBookmarks())) {
-      const section = document.createElement('section');
-      section.className = 'bookmark-category';
-      section.style.setProperty('--category-color',CATEGORY_COLORS[category.color]);
-      const heading = document.createElement('h3');
-      heading.className = 'category-heading';
-      categoryHeading(heading,category);
-      const links = document.createElement('ul');
-      for (const item of items) {
-        const li = document.createElement('li'), link = document.createElement('a');
-        link.href = item.url;
-        link.textContent = item.name;
-        link.draggable = true;
-        link.addEventListener('dragstart',event=>{
-          if (!canEditBookmarks()) {event.preventDefault();return;}
-          draggedBookmark = item.url;
-          event.dataTransfer.effectAllowed = 'move';
-          // Internal drag token only: do not export bookmark URLs to other applications.
-          event.dataTransfer.clearData();
-          event.dataTransfer.setData('text/plain','Marhabaa bookmark');
-        });
-        link.addEventListener('dragend',()=>{draggedBookmark=null;grid.querySelectorAll('.drop-target').forEach(n=>n.classList.remove('drop-target'));});
-        li.append(link);links.append(li);
-      }
-      section.addEventListener('dragover',event=>{
-        if (!draggedBookmark || !canEditBookmarks()) return;
-        event.preventDefault();event.dataTransfer.dropEffect='move';section.classList.add('drop-target');
-      });
-      section.addEventListener('dragleave',event=>{if (!event.relatedTarget || !section.contains(event.relatedTarget)) section.classList.remove('drop-target');});
-      section.addEventListener('drop',event=>{
-        if (!draggedBookmark) return;
-        event.preventDefault();const url=draggedBookmark;draggedBookmark=null;section.classList.remove('drop-target');moveBookmark(url,category.id);
-      });
-      section.append(heading,links);grid.append(section);
+function closeEditor(focus=false) {
+  for(const id of ['vault-editor','category-form','bookmark-form','import-panel']) $(id).hidden=true;
+  resetEditor();resetCategoryEditor();
+  for(const id of ['category-message','bookmark-message','import-message']) $(id).textContent='';
+  if(focus&&!$('vault-add').hidden) $('vault-add').focus();
+}
+function setProfilePanel(open,focus=false) {
+  if(open){setAddMenu(false);closeEditor();}
+  $('profile-panel').hidden=!open;
+  $('vault-profile-toggle').setAttribute('aria-expanded',String(open));
+  if(focus)(open?$('profile-close'):$('vault-profile-toggle')).focus();
+}
+function openEditor(kind,item=null) {
+  if(!canEditBookmarks())return;
+  setAddMenu(false);setProfilePanel(false);closeEditor();refreshCategorySelect();
+  $('vault-editor').hidden=false;
+  $('vault-editor-title').textContent=kind==='category'?(item?'Edit category':'New category'):kind==='bookmark'?(item?'Edit bookmark':'New bookmark'):'Import bookmarks';
+  if(kind==='category'){
+    $('category-form').hidden=false;
+    if(item){editingCategory=item.id;$('category-name').value=item.name;$('category-icon').value=item.icon;$('category-color').value=item.color;$('category-save').textContent='Save category';$('category-up').hidden=false;$('category-down').hidden=false;$('category-remove').hidden=item.id===DEFAULT_CATEGORY.id;updateCategoryPreview();}
+    $('category-name').focus();
+  }else if(kind==='bookmark'){
+    $('bookmark-form').hidden=false;
+    if(item){editingUrl=item.url;$('bookmark-name').value=item.name;$('bookmark-url').value=item.url;$('bookmark-category').value=item.category;$('bookmark-save').textContent='Save bookmark';$('bookmark-remove').hidden=false;}
+    $('bookmark-name').focus();
+  }else{$('import-panel').hidden=false;$('bookmark-import').focus();}
+  syncProfileControls();
+}
+function vaultMessage(message){$('vault-message').textContent=message;$('vault-message').hidden=!message;}
+function contextualButton(kind,description,action){
+  const b=document.createElement('button');b.type='button';b.className='vault-icon context-edit';b.setAttribute('aria-label',description);b.title=description;
+  const paths=kind==='category'?'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>':'<path d="m16 4 4 4M4 20l4-.8L20 7a2.8 2.8 0 0 0-4-4L4 15z"/>';
+  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths+'</svg>';
+  b.addEventListener('click',action);return b;
+}
+function renderBookmarks(){
+  const grid=$('bookmarks');grid.replaceChildren();
+  if(profileMode!=='local'&&profileMode!=='encrypted')return;
+  const groups=new Map(settings.categories.map(c=>[c.id,[]]));
+  for(const item of settings.bookmarks)groups.get(item.category)?.push(item);
+  for(const category of settings.categories){
+    const section=document.createElement('section');section.className='bookmark-category';section.style.setProperty('--category-color',CATEGORY_COLORS[category.color]);
+    const header=document.createElement('div'),heading=document.createElement('h3');header.className='category-row';heading.className='category-heading';categoryHeading(heading,category);
+    header.append(heading,contextualButton('category','Edit '+category.name,()=>openEditor('category',category)));
+    const links=document.createElement('ul');
+    for(const item of groups.get(category.id)){
+      const li=document.createElement('li'),link=document.createElement('a');li.className='bookmark-row';link.href=item.url;link.textContent=item.name;link.draggable=true;
+      link.addEventListener('dragstart',event=>{if(!canEditBookmarks()){event.preventDefault();return;}draggedBookmark=item.url;event.dataTransfer.effectAllowed='move';event.dataTransfer.clearData();event.dataTransfer.setData('text/plain','Marhabaa bookmark');});
+      link.addEventListener('dragend',()=>{draggedBookmark=null;grid.querySelectorAll('.drop-target').forEach(n=>n.classList.remove('drop-target'));});
+      li.append(link,contextualButton('bookmark','Edit '+item.name,()=>openEditor('bookmark',item)));links.append(li);
     }
-    if (!managing) continue;
-    const row = document.createElement('li'), label = document.createElement('span');
-    label.className='category-manage';
-    categoryHeading(label,category);
-    const edit=buttonFor('Edit',()=>{
-      if (!canEditBookmarks()) return;
-      editingCategory=category.id;
-      $('category-name').value=category.name;$('category-icon').value=category.icon;$('category-color').value=category.color;
-      $('category-save').textContent='Save category';$('category-cancel').hidden=false;updateCategoryPreview();$('category-name').focus();
-    },'Edit '+category.name);
-    function reorder(delta) {
-      if (!canEditBookmarks()) return;
-      const categories=[...settings.categories], i=categories.findIndex(c=>c.id===category.id), j=i+delta;
-      if (j<0||j>=categories.length) return;
-      [categories[i],categories[j]]=[categories[j],categories[i]];
-      changeCategories(categories,'Category order updated.');
-    }
-    const up=buttonFor('↑',()=>reorder(-1),'Move '+category.name+' up');
-    const down=buttonFor('↓',()=>reorder(1),'Move '+category.name+' down');
-    row.append(label,edit,up,down);
-    if (category.id!==DEFAULT_CATEGORY.id) row.append(buttonFor('Remove',()=>{
-      if (!canEditBookmarks() || !confirm('Remove this category? Its links will move to '+settings.categories.find(c=>c.id===DEFAULT_CATEGORY.id).name+'.')) return;
-      if (editingCategory===category.id) resetCategoryEditor();
-      if (editingUrl && settings.bookmarks.find(b=>b.url===editingUrl)?.category===category.id) resetEditor();
-      changeCategories(settings.categories.filter(c=>c.id!==category.id),'Category removed; links preserved.');
-    },'Remove '+category.name));
-    categoryList.append(row);
-    for (const item of items) {
-      const entry=document.createElement('li'), text=document.createElement('span');
-      text.textContent=category.name+' · '+item.name;
-      const edit=buttonFor('Edit',()=>{
-        if (!canEditBookmarks()) return;
-        editingUrl=item.url;$('bookmark-name').value=item.name;$('bookmark-url').value=item.url;$('bookmark-category').value=item.category;
-        $('bookmark-save').textContent='Save favorite';$('bookmark-cancel').hidden=false;$('bookmark-name').focus();
-      },'Edit '+item.name);
-      const remove=buttonFor('Remove',()=>{
-        if (!canEditBookmarks()) return;
-        if (editingUrl===item.url) resetEditor();
-        changeBookmarks(settings.bookmarks.filter(b=>b.url!==item.url),'Favorite removed.');
-      },'Remove '+item.name);
-      entry.append(text,edit,remove);list.append(entry);
-    }
+    section.addEventListener('dragover',event=>{if(!draggedBookmark||!canEditBookmarks())return;event.preventDefault();event.dataTransfer.dropEffect='move';section.classList.add('drop-target');});
+    section.addEventListener('dragleave',event=>{if(!event.relatedTarget||!section.contains(event.relatedTarget))section.classList.remove('drop-target');});
+    section.addEventListener('drop',event=>{if(!draggedBookmark)return;event.preventDefault();const url=draggedBookmark;draggedBookmark=null;section.classList.remove('drop-target');moveBookmark(url,category.id);});
+    section.append(header,links);grid.append(section);
   }
-  if (managing) refreshCategorySelect();
+  refreshCategorySelect();
 }
+$('vault-add').addEventListener('click',()=>setAddMenu($('vault-add-menu').hidden));
+$('add-category').addEventListener('click',()=>openEditor('category'));
+$('add-bookmark').addEventListener('click',()=>openEditor('bookmark'));
+$('add-import').addEventListener('click',()=>openEditor('import'));
+$('vault-editor-close').addEventListener('click',()=>closeEditor(true));
+$('vault-profile-toggle').addEventListener('click',()=>setProfilePanel($('profile-panel').hidden,true));
+$('profile-close').addEventListener('click',()=>setProfilePanel(false,true));
+document.addEventListener('click',event=>{if(!$('vault-add-menu').hidden&&!$('vault-add-menu').contains(event.target)&&!$('vault-add').contains(event.target))setAddMenu(false);});
+document.addEventListener('keydown',event=>{if(event.key!=='Escape')return;if(!$('vault-add-menu').hidden){setAddMenu(false);$('vault-add').focus();}else if(!$('vault-editor').hidden)closeEditor(true);else if(!$('profile-panel').hidden)setProfilePanel(false,true);});
+function reorderEditingCategory(delta){
+  if(!canEditBookmarks()||!editingCategory)return;
+  const categories=[...settings.categories],i=categories.findIndex(c=>c.id===editingCategory),j=i+delta;
+  if(i<0||j<0||j>=categories.length)return;
+  [categories[i],categories[j]]=[categories[j],categories[i]];changeCategories(categories,'Category order updated.');
+}
+$('category-up').addEventListener('click',()=>reorderEditingCategory(-1));
+$('category-down').addEventListener('click',()=>reorderEditingCategory(1));
+$('category-remove').addEventListener('click',()=>{if(!canEditBookmarks()||!editingCategory||editingCategory===DEFAULT_CATEGORY.id)return;if(!confirm('Remove this category? Its links will move to '+settings.categories.find(c=>c.id===DEFAULT_CATEGORY.id).name+'.'))return;changeCategories(settings.categories.filter(c=>c.id!==editingCategory),'Category removed; links preserved.');closeEditor(true);});
+$('bookmark-remove').addEventListener('click',()=>{if(!canEditBookmarks()||!editingUrl||!confirm('Remove this bookmark?'))return;changeBookmarks(settings.bookmarks.filter(b=>b.url!==editingUrl),'Bookmark removed.');closeEditor(true);});
 $('category-form').addEventListener('submit',event=>{
   event.preventDefault();if (!canEditBookmarks()) return;
   const name=categoryName($('category-name').value);
@@ -774,18 +762,18 @@ $('category-form').addEventListener('submit',event=>{
   const category={id:editingCategory||makeCategoryId(settings.categories),name,icon:$('category-icon').value,color:$('category-color').value};
   const updated=editingCategory?settings.categories.map(c=>c.id===editingCategory?category:c):[...settings.categories,category];
   changeCategories(updated,editingCategory?'Category updated.':'Category added.');
-  resetCategoryEditor();$('bookmark-category').value=category.id;
+  closeEditor(true);
 });
-$('category-cancel').addEventListener('click',resetCategoryEditor);
+$('category-cancel').addEventListener('click',()=>closeEditor(true));
 $('bookmark-form').addEventListener('submit',event=>{
   event.preventDefault();if (!canEditBookmarks()) return;
   const url=safeUrl($('bookmark-url').value), name=$('bookmark-name').value.trim(), category=$('bookmark-category').value;
   if (!url || !name) {$('bookmark-message').textContent='Enter a name and a valid HTTP or HTTPS URL.';return;}
   if (settings.bookmarks.some(b=>b.url===url && b.url!==editingUrl)) {$('bookmark-message').textContent='That URL is already a favorite.';return;}
   changeBookmarks([...settings.bookmarks.filter(b=>b.url!==editingUrl),{name,url,category}],editingUrl?'Favorite updated.':'Favorite added.');
-  resetEditor();$('bookmark-category').value=category;
+  closeEditor(true);
 });
-$('bookmark-cancel').addEventListener('click',resetEditor);
+$('bookmark-cancel').addEventListener('click',()=>closeEditor(true));
 // Netscape HTML exports use H3 folder headings followed by nested DL lists.
 // Treat folder paths as categories; HTML remains inert and never enters the live DOM.
 function importBookmarkTree(root,existingCategories) {
@@ -835,30 +823,17 @@ $('bookmark-import').addEventListener('change',async event=>{
     template.innerHTML=await file.text();
     const imported=importBookmarkTree(template.content,settings.categories);
     const before=settings.bookmarks.length;
-    settings.categories=cleanCategories(imported.categories);
-    settings.bookmarks=cleanBookmarks([...settings.bookmarks,...imported.bookmarks],settings.categories);
-    saveSettings();resetEditor();resetCategoryEditor();
-    $('bookmark-message').textContent='Imported '+(settings.bookmarks.length-before)+' new favorites.';
-  } catch(error) {$('bookmark-message').textContent=error.message||'Unable to import bookmarks.';}
+    const categories=cleanCategories(imported.categories);
+    const bookmarks=cleanBookmarks([...settings.bookmarks,...imported.bookmarks],categories);
+    if (JSON.stringify(categories)!==JSON.stringify(settings.categories)||JSON.stringify(bookmarks)!==JSON.stringify(settings.bookmarks)) {
+      settings.categories=categories;settings.bookmarks=bookmarks;saveSettings();
+    }
+    vaultMessage('Imported '+(settings.bookmarks.length-before)+' new bookmarks.');
+    closeEditor(true);
+  } catch(error) {$('import-message').textContent=error.message||'Unable to import bookmarks.';}
   finally {importBusy=false;event.target.value='';renderBookmarks();syncProfileControls();}
 });
 initCategoryControls();
-function toggleSettings(open) {
-  $('settings').hidden = !open;
-  $('settings-toggle').setAttribute('aria-expanded', String(open));
-  const label = open ? 'Close settings' : 'Open settings';
-  $('settings-toggle').setAttribute('aria-label', label);
-  $('settings-toggle').title = label;
-  if (open) {
-    renderBookmarks();
-    syncProfileControls();
-    $('settings').scrollIntoView({ block: 'nearest' });
-  }
-  else { renderBookmarks(); $('settings-toggle').focus(); }
-}
-$('settings-toggle').addEventListener('click', () => toggleSettings($('settings').hidden));
-
-
 // Encrypted profiles: one authenticated, versioned envelope; no secret in the URL path.
 const MAX_PROFILE_BYTES = 16 * 1024 * 1024;
 const PROFILE_AAD = new TextEncoder().encode('marhabaa.profile.v1');
@@ -894,7 +869,7 @@ function packProfile(value) {
 function unpackProfile(value) {
   if (!value || ![1,2].includes(value.schema) || !Array.isArray(value.bookmarks) ||
       (value.schema===2 && !Array.isArray(value.categories))) throw Error('Invalid profile data');
-  if (value.schema===1) return normalizeSettings({name:value.name,provider:value.provider,motion:value.motion,bookmarks:value.bookmarks.map(item=>({name:item?.name,url:item?.url}))});
+  if (value.schema===1) return normalizeSettings({provider:value.provider,motion:value.motion,bookmarks:value.bookmarks.map(item=>({name:item?.name,url:item?.url}))});
   return normalizeSettings(value);
 }
 async function encryptProfile(key, snapshot) {
@@ -904,10 +879,13 @@ async function encryptProfile(key, snapshot) {
   const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: PROFILE_AAD, tagLength: 128 }, key, bytes));
   return { version: 1, algorithm: 'AES-256-GCM', iv: base64url(iv), ciphertext: base64url(ciphertext) };
 }
-async function decryptProfile(key, envelope) {
+async function decryptProfilePayload(key, envelope) {
   const parsed = parseEnvelope(JSON.stringify(envelope));
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: parsed.iv, additionalData: PROFILE_AAD, tagLength: 128 }, key, parsed.ciphertext);
-  return unpackProfile(JSON.parse(decoder.decode(plain)));
+  return JSON.parse(decoder.decode(plain));
+}
+async function decryptProfile(key, envelope) {
+  return unpackProfile(await decryptProfilePayload(key,envelope));
 }
 async function fingerprint(envelope) {
   return base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(JSON.stringify(envelope)))));
@@ -977,10 +955,12 @@ function markEncrypted() {
 }
 function hydrateProfile(value) {
   Object.assign(settings, value);
-  $('profile-name').value = settings.name;
+  localChanged = profileMode==='local' && Boolean(value.localChanged);
+  delete settings.localChanged;
   updateGreeting();
-  resetEditor();
-  resetCategoryEditor();
+  closeEditor();
+  setAddMenu(false);
+  vaultMessage('');
   draggedBookmark = null;
   $('category-message').textContent = '';
   $('bookmark-message').textContent = '';
@@ -989,47 +969,44 @@ function hydrateProfile(value) {
   syncMotion();
   renderBookmarks();
 }
-function syncProfileControls() {
-  syncBookmarkVault();
-  const available = profileMode === 'local' || profileMode === 'encrypted';
-  const editable = available && !profileBusy && !writeFailed && !importBusy;
-  const locked = profileMode === 'locked';
-  const favorites = document.querySelector('#settings section[aria-label="Manage favorites"]');
-  favorites.hidden = locked;
-  for (const node of favorites.querySelectorAll('input, button, select')) node.disabled = !editable;
-  // A locked vault is not a locked search engine: temporary provider selection is safe.
-  $('provider').disabled = profileMode === 'starting' || profileBusy;
-  $('profile-name-form').hidden = profileMode !== 'encrypted';
-  $('profile-name').disabled = profileMode !== 'encrypted' || !editable;
-  $('profile-name-save').disabled = profileMode !== 'encrypted' || !editable;
-  $('profile-actions').hidden = locked;
-  $('profile-recovery').hidden = !locked;
-  $('profile-restore-key').disabled = !locked || profileBusy;
-  $('profile-restore').disabled = !locked || profileBusy || !globalThis.crypto?.subtle || !isProfileOrigin();
-  $('profile-start-fresh').disabled = !locked || profileBusy || !profileDB;
-  $('profile-create').disabled = profileMode !== 'local' || !profileDB || !globalThis.crypto?.subtle || !isProfileOrigin() || profileBusy;
-  $('profile-export').disabled = profileMode !== 'encrypted' || profileBusy;
-  $('profile-sync').disabled = profileMode !== 'encrypted' || profileBusy || writeFailed;
-  $('profile-replace').disabled = profileMode !== 'encrypted' || profileBusy || writeFailed;
-  $('profile-lock').disabled = profileMode !== 'encrypted' || profileBusy || writeFailed;
+function needsExport(mode,changed,record,pending,failed){
+  return mode==='local'?changed:mode==='encrypted'&&Boolean(pending||failed||(record?.dirty&&!record.exported));
 }
-$('profile-name-form').addEventListener('submit', event => {
-  event.preventDefault();
-  if (profileMode !== 'encrypted' || profileBusy || writeFailed) return;
-  const name = normalizeProfileName($('profile-name').value);
-  $('profile-name').value = name;
-  if (name === settings.name) return;
-  settings.name = name;
-  updateGreeting();
-  saveSettings();
-});
-// Describe the local snapshot only after successful profile hydration.
-function syncBookmarkVault() {
-  const encrypted = profileMode === 'encrypted';
-  $('bookmark-vault').hidden = profileMode !== 'local' && !encrypted;
-  $('vault-icon-closed').hidden = !encrypted;
-  $('vault-icon-open').hidden = encrypted;
-  $('bookmark-vault-label').textContent = encrypted ? 'Local encrypted bookmark vault' : 'Local bookmark vault';
+function syncExportIndicator(){
+  $('vault-download').hidden=!needsExport(profileMode,localChanged,profileRecord,pendingSaves,writeFailed);
+  $('vault-download').disabled=profileBusy||importBusy||(profileMode==='local'&&(!profileDB||!globalThis.crypto?.subtle||!isProfileOrigin()));
+}
+function syncProfileControls(){
+  syncBookmarkVault();
+  const available=profileMode==='local'||profileMode==='encrypted',editable=available&&!profileBusy&&!writeFailed&&!importBusy,locked=profileMode==='locked';
+  $('vault-add').hidden=!available;$('vault-add').disabled=!editable;
+  for(const node of $('vault-editor').querySelectorAll('input, button, select'))node.disabled=!editable;
+  $('vault-editor-close').disabled=false;
+  for(const node of $('bookmarks').querySelectorAll('.context-edit'))node.disabled=!editable;
+  $('provider').disabled=profileMode==='starting'||profileBusy;
+  $('profile-actions').hidden=locked;
+  $('profile-recovery').hidden=profileMode==='encrypted'||profileMode==='starting';
+  $('profile-restore-key').disabled=profileBusy||importBusy;
+  $('profile-restore').disabled=profileBusy||importBusy||!globalThis.crypto?.subtle||!isProfileOrigin();
+  $('profile-start-fresh').hidden=!locked;$('profile-start-fresh').disabled=!locked||profileBusy||!profileDB;
+  $('profile-create').hidden=profileMode!=='local';
+  $('profile-sync').hidden=profileMode!=='encrypted';
+  $('profile-replace').hidden=profileMode!=='encrypted';
+  $('profile-lock').hidden=profileMode!=='encrypted';
+  $('profile-create').disabled=profileMode!=='local'||!profileDB||!globalThis.crypto?.subtle||!isProfileOrigin()||profileBusy||importBusy;
+  $('profile-export').disabled=!available||profileBusy||importBusy||(profileMode==='local'&&(!profileDB||!globalThis.crypto?.subtle||!isProfileOrigin()));
+  $('profile-sync').disabled=profileMode!=='encrypted'||profileBusy||writeFailed||importBusy;
+  $('profile-replace').disabled=profileMode!=='encrypted'||profileBusy||writeFailed||importBusy;
+  $('profile-lock').disabled=profileMode!=='encrypted'||profileBusy||writeFailed||importBusy;
+  if(!available){setAddMenu(false);closeEditor();}
+  syncExportIndicator();
+}
+function syncBookmarkVault(){
+  const encrypted=profileMode==='encrypted',locked=profileMode==='locked';
+  $('bookmark-vault').hidden=profileMode==='starting';
+  $('bookmarks').hidden=locked||profileMode==='starting';
+  $('vault-icon-closed').hidden=!encrypted&&!locked;$('vault-icon-open').hidden=encrypted||locked;
+  $('bookmark-vault-label').textContent=encrypted?'Local encrypted bookmark vault':locked?'Local encrypted bookmark vault (locked)':'Local bookmark vault';
 }
 function clearSecret() {
   $('profile-secret').value = '';
@@ -1084,9 +1061,9 @@ async function fetchPublished() {
     return parseEnvelope(await new Blob(chunks).text()).envelope;
   } finally { clearTimeout(timer); }
 }
-$('profile-create').addEventListener('click', async () => {
-  if (!profileActionAllowed() || profileMode !== 'local') return;
-  if (!confirm('Create a new secret key and encrypt the current local bookmarks? Save the provisioning link securely. Only the encrypted export may be published.')) return;
+async function createEncryptedProfile() {
+  if (!profileActionAllowed() || profileMode !== 'local' || !profileDB || !globalThis.crypto?.subtle || !isProfileOrigin()) return false;
+  if (!confirm('Generate a new secret key and encrypt the current local bookmarks? Save the provisioning link securely; it cannot be recovered later.')) return false;
   setProfileBusy(true);
   let raw;
   try {
@@ -1095,32 +1072,47 @@ $('profile-create').addEventListener('click', async () => {
     const envelope = await encryptProfile(key, packProfile(settings));
     await commitProfile({ key, envelope, dirty: true, remote: null, exported: null }, null);
     profileMode = 'encrypted';
-    $('profile-name').value = settings.name;
-    updateGreeting();
+    localChanged = false;
+    setProfilePanel(true);
     const link = new URL(location.href);
     link.hash = base64url(raw);
     $('profile-secret').value = link.href;
     $('profile-secret-box').hidden = false;
     if (markEncrypted()) profileMessage('Encrypted locally. Save the provisioning link, then export personal.enc and publish it.');
     notifyOtherTabs();
-  } catch { profileMessage('Could not create encrypted profile. Your existing settings have not been intentionally removed.', true); }
+    return true;
+  } catch { profileMessage('Could not create encrypted profile. Your existing settings have not been intentionally removed.', true); return false; }
   finally { raw?.fill(0); setProfileBusy(false); }
-});
-$('profile-export').addEventListener('click', async () => {
+}
+async function exportEncryptedProfile() {
   if (!profileActionAllowed() || profileMode !== 'encrypted') return;
   setProfileBusy(true);
   try {
     await saveChain;
     const current = profileRecord;
     // In case of a failed save, allow a ciphertext-only recovery download.
-    // Re-encode on explicit export to remove any legacy icon data; never rewrite on startup.
-    const envelope = await encryptProfile(current.key, packProfile(settings));
-    if (!writeFailed) await commitProfile({ ...current, envelope, dirty: true, exported: await fingerprint(envelope) }, current.revision);
+    // Reuse unchanged ciphertext; re-encode legacy payloads without icons or greeting name.
+    const snapshot=packProfile(settings);
+    const unchanged=!writeFailed && JSON.stringify(await decryptProfilePayload(current.key,current.envelope))===JSON.stringify(snapshot);
+    const envelope=unchanged?current.envelope:await encryptProfile(current.key,snapshot);
+    const exported=await fingerprint(envelope);
     saveDownload('personal.enc', JSON.stringify(envelope));
+    if (!writeFailed) await commitProfile({ ...current, envelope, dirty: exported!==current.remote, exported }, current.revision);
+    vaultMessage('Encrypted file download requested. Publish personal.enc to synchronize other browsers.');
     profileMessage(writeFailed ? 'Recovery export created; local saves are still blocked. Keep this encrypted file safe.' : 'Encrypted export created. Publish it as profiles/personal.enc; keep the key separate.', writeFailed);
-  } catch { profileMessage('Encrypted export failed. No plaintext file was created.', true); }
+  } catch { profileMessage('Encrypted export or local tracking failed. Retry the export; no plaintext file was created.', true); }
   finally { setProfileBusy(false); }
-});
+}
+async function requestExport() {
+  if (profileMode==='local') {
+    if (!await createEncryptedProfile()) return;
+    if (!confirm('Your new provisioning link is in the vault profile controls. Keep it in a password manager. Download personal.enc now?')) return;
+  }
+  await exportEncryptedProfile();
+}
+$('profile-create').addEventListener('click',()=>void createEncryptedProfile());
+$('profile-export').addEventListener('click',()=>void requestExport());
+$('vault-download').addEventListener('click',()=>void requestExport());
 let syncing = false;
 async function syncPublished({ force = false, automatic = false } = {}) {
   if (syncing || profileMode !== 'encrypted' || profileBusy || writeFailed || importBusy) return;
@@ -1173,9 +1165,10 @@ $('profile-lock').addEventListener('click', async () => {
     hydrateProfile(normalizeSettings({}));
     $('query').value = '';
     $('profile-restore-key').value = '';
+    setProfilePanel(false);
     $('bookmark-message').textContent = '';
     $('category-message').textContent = '';
-    profileMessage('Profile forgotten here. Restore it in Settings or start fresh. Search is still available.');
+    profileMessage('Profile forgotten here. Restore it using the vault lock or start fresh. Search is still available.');
     notifyOtherTabs();
   } catch { profileMessage('Could not forget the profile. Reload and check browser storage.', true); }
   finally { setProfileBusy(false); }
@@ -1215,7 +1208,7 @@ async function initializeProfile(providedKey = '') {
       fragment = '';
       let key;
       try { key = await importProfileKey(raw); } finally { raw.fill(0); }
-      if ((existing || loadSettings().bookmarks.length) && !confirm('Provision this browser from the published profile? Its current local profile or favorites will be replaced.')) {
+      if ((existing || loadSettings().localChanged) && !confirm('Provision this browser from the published profile? Its current local profile or favorites will be replaced.')) {
         if (existing) { const decoded = await decryptProfile(existing.key, existing.envelope); profileRecord = existing; profileMode = 'encrypted'; hydrateProfile(decoded); }
         else { profileMode = localMarker() ? 'locked' : 'local'; if (profileMode === 'local') hydrateProfile(loadSettings()); }
         profileMessage('Provisioning cancelled.');
@@ -1237,7 +1230,7 @@ async function initializeProfile(providedKey = '') {
       if (markEncrypted()) profileMessage(existing.dirty ? 'Encrypted local profile; unpublished changes.' : 'Encrypted local profile unlocked.');
     } else if (localMarker()) {
       profileMode = 'locked';
-      profileMessage('No saved key. Restore it in Settings or start fresh. Search is still available.');
+      profileMessage('No saved key. Restore it using the vault lock or start fresh. Search is still available.');
     } else {
       profileMode = 'local';
       hydrateProfile(loadSettings());
@@ -1253,7 +1246,7 @@ async function initializeProfile(providedKey = '') {
       profileRecord = null;
       clearSecret();
       hydrateProfile(normalizeSettings({}));
-      profileMessage('Profile could not be opened or provisioned. Existing storage was not intentionally replaced. Try the correct provisioning link in Settings.', true);
+      profileMessage('Profile could not be opened or provisioned. Existing storage was not intentionally replaced. Try the correct provisioning link in the vault profile controls.', true);
     } else {
       profileMode = 'local';
       hydrateProfile(loadSettings());
@@ -1282,7 +1275,7 @@ function parseProvisioningInput(value, origin) {
 }
 $('profile-restore-form').addEventListener('submit', async event => {
   event.preventDefault();
-  if (profileMode !== 'locked' || !profileActionAllowed()) return;
+  if (!['local','locked'].includes(profileMode) || !profileActionAllowed()) return;
   const field = $('profile-restore-key');
   let key = '';
   try { key = parseProvisioningInput(field.value, location.origin); }

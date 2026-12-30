@@ -19,7 +19,7 @@ const folder=(name,children)=>element('DT',[element('H3',[],name),element('DL',c
 test('flat bookmark migration preserves names, URLs, preferences and discards icons',()=>{
   const old={name:'Sample',provider:'claude',motion:false,bookmarks:[{name:'Z',url:'https://z.example',icon:'old'},{name:'A',url:'https://a.example'}]};
   const result=api.normalizeSettings(old);
-  assert.equal(result.name,'Sample');assert.equal(result.provider,'claude');
+  assert.equal(result.name,undefined);assert.equal(result.provider,'claude');
   assert.deepEqual(result.bookmarks.map(b=>b.name),['A','Z']);
   assert.ok(result.bookmarks.every(b=>b.category==='favorites'&&!Object.hasOwn(b,'icon')));
 });

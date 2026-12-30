@@ -39,7 +39,7 @@ test('Wikipedia query preserves Unicode and reserved characters',()=>{
 });
 test('ambient canvas is behind the foreground with a static fallback',()=>{
   assert.match(html,/#wallpaper\s*\{[\s\S]*?z-index:\s*0;/);
-  assert.match(html,/main,\s*#settings,\s*footer\s*\{\s*position:\s*relative;\s*z-index:\s*2;/);
+  assert.match(html,/main\s*\{\s*position:\s*relative;\s*z-index:\s*2;/);
   assert.match(html,/<canvas id="ambient-canvas" hidden><\/canvas>/);
   assert.match(html,/background:\s*radial-gradient/);
   assert.match(script,/matchMedia\('\(prefers-reduced-motion: reduce\)'\)/);
