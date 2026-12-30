@@ -14,7 +14,7 @@ function harness(contextAvailable = true) {
     "const gradients=[]; const fills=[]; const ctx={fillRect(...args){fills.push(args)},createRadialGradient(...args){const stops=[];gradients.push({args,stops});return {addColorStop:(p,c)=>stops.push([p,c])}}};",
     "const canvas={width:300,height:150,hidden:true,getContext:()=>"+(contextAvailable?"ctx":"null")+"}; const wall={clientWidth:2560,clientHeight:1440,style:{setProperty(){}}}; const greeting={textContent:''};",
     "const $=id=>({'ambient-canvas':canvas,wallpaper:wall,greeting}[id]); const motion={matches:false,addEventListener(){}};",
-    "const document={hidden:false,addEventListener(){}}; const window={matchMedia:()=>motion,addEventListener(){}}; const profileMode='local',settings={name:''},normalizeProfileName=v=>v;",
+    "const document={hidden:false,addEventListener(){}}; const window={matchMedia:()=>motion,addEventListener(){}};",
     script.slice(start,end),
     "return {canvas,wall,document,motion,timers,gradients,fills,paintAmbient,syncMotion,updateAmbient,ambientDimensions,ambientOrbits,paletteAt};"
   ].join('\n'))();
