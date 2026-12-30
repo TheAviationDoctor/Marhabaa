@@ -1,7 +1,10 @@
 # Marhabaa
 
-A lightweight, customizable, cross-browser, privacy-first start page that remembers and displays your favorite bookmarks from an encrypted container file that you own.
-It consists of a self-contained HTML/JS/CSS file and a companion container file encrypted in-browser with your own key, so no build, package manager, or backend is required.
+A lightweight, customizable, privacy-first start page that remembers and displays your favorite bookmarks across browsers and computers using an encrypted container file readable only by you.
+
+The whole setup consists of (i) a self-contained HTML/JS/CSS file and (ii) a companion container file encrypted in-browser with your own key, so no build, package manager, or backend is required.
+
+No analytics, crypto mining, online fonts, or telemetry of any sort. I recommend you audit the files with your LLM of choice.
 
 ## Getting started
 
